@@ -1,7 +1,12 @@
 ﻿@page "/"
 
-<PageTitle>Home</PageTitle>
+<PageTitle>Bruktbørsen</PageTitle>
 
-<h1>Hello, world!</h1>
-
-Welcome to your new app.
+<div class="p-4 p-md-5 mb-4 bg-success text-white rounded-3">
+    <h1 class="display-6 fw-bold">Gi ting et nytt liv</h1>
+    <p class="lead">Kjøp og selg brukt, med prisforslag basert på ekte salg.</p>
+    <form action="annonser" method="get" class="d-flex gap-2" style="max-width: 32rem">
+        <input class="form-control" type="search" name="search" placeholder="Hva leter du etter?" />
+        <button class="btn btn-light" type="submit">Søk</button>
+    </form>
+</div>

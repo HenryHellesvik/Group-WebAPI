@@ -1,23 +1,45 @@
 ﻿@inherits LayoutComponentBase
 
-<div class="page">
-    <div class="sidebar">
-        <NavMenu/>
-    </div>
+<header class="bg-white border-bottom mb-4">
+    <nav class="navbar navbar-expand container flex-wrap gap-2">
+        <a class="navbar-brand fw-bold text-success" href="/">Bruktbørsen</a>
 
-    <main>
-        <div class="top-row px-4">
-            <LoginDisplay />
+        <div class="navbar-nav flex-wrap me-auto">
+            <NavLink class="nav-link" href="annonser">Annonser</NavLink>
+            <NavLink class="nav-link" href="statistikk">Statistikk</NavLink>
+            <AuthorizeView>
+                <NavLink class="nav-link" href="mine-sider">Mine sider</NavLink>
+            </AuthorizeView>
+            <AuthorizeView Roles="Admin">
+                <NavLink class="nav-link" href="admin/kategorier">Kategorier</NavLink>
+            </AuthorizeView>
         </div>
 
-        <article class="content px-4">
-            @Body
-        </article>
-    </main>
-</div>
+        <div class="d-flex align-items-center gap-2">
+            <a class="btn btn-success btn-sm" href="annonser/ny">+ Legg ut annonse</a>
+            <AuthorizeView>
+                <Authorized>
+                    <span class="small text-muted d-none d-md-inline">@context.User.Identity?.Name</span>
+                    <form action="logout" method="post" class="m-0">
+                        <AntiforgeryToken />
+                        <input type="hidden" name="returnUrl" value="/" />
+                        <button type="submit" class="btn btn-outline-secondary btn-sm">Logg ut</button>
+                    </form>
+                </Authorized>
+                <NotAuthorized>
+                    <a class="btn btn-outline-success btn-sm" href="login">Logg inn</a>
+                </NotAuthorized>
+            </AuthorizeView>
+        </div>
+    </nav>
+</header>
+
+<main class="container pb-5">
+    @Body
+</main>
 
 <div id="blazor-error-ui" data-nosnippet>
-    An unhandled error has occurred.
-    <a href="." class="reload">Reload</a>
+    Det oppstod en uventet feil.
+    <a href="." class="reload">Last inn på nytt</a>
     <span class="dismiss">🗙</span>
 </div>
