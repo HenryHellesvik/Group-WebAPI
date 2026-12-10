@@ -4,6 +4,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Bruktborsen.Api", "Bruktbor
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Bruktborsen.Tests", "Bruktborsen.Tests\Bruktborsen.Tests.csproj", "{1C0A732B-9DED-48EB-A947-AED6179CCC48}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Bruktborsen.Web", "Bruktborsen.Web\Bruktborsen.Web\Bruktborsen.Web.csproj", "{975A082B-214E-4795-8209-BCDF13535CDA}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Bruktborsen.Web.Client", "Bruktborsen.Web\Bruktborsen.Web.Client\Bruktborsen.Web.Client.csproj", "{D551E65E-826D-4C64-BDC2-81A4AD2AF992}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -18,5 +22,13 @@ Global
 		{1C0A732B-9DED-48EB-A947-AED6179CCC48}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{1C0A732B-9DED-48EB-A947-AED6179CCC48}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{1C0A732B-9DED-48EB-A947-AED6179CCC48}.Release|Any CPU.Build.0 = Release|Any CPU
+		{975A082B-214E-4795-8209-BCDF13535CDA}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{975A082B-214E-4795-8209-BCDF13535CDA}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{975A082B-214E-4795-8209-BCDF13535CDA}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{975A082B-214E-4795-8209-BCDF13535CDA}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D551E65E-826D-4C64-BDC2-81A4AD2AF992}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D551E65E-826D-4C64-BDC2-81A4AD2AF992}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D551E65E-826D-4C64-BDC2-81A4AD2AF992}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D551E65E-826D-4C64-BDC2-81A4AD2AF992}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal
