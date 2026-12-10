@@ -1,0 +1,42 @@
+﻿@inject IBruktborsenApi Api
+
+@* MIDLERTIDIG: viser at innlogging virker likt i alle render modes. *@
+
+<div class="border rounded p-3 mb-3">
+    <p class="mb-1">
+        Kjører i: <strong>@RendererInfo.Name</strong>
+        @(RendererInfo.IsInteractive ? "(interaktiv)" : "(prerendering)")
+    </p>
+
+    <AuthorizeView>
+        <Authorized>
+            <p class="mb-1">
+                AuthorizeView: innlogget som <strong>@context.User.Identity?.Name</strong>
+                @(context.User.IsInRole("Admin") ? "(Admin)" : "")
+            </p>
+        </Authorized>
+        <NotAuthorized>
+            <p class="mb-1">AuthorizeView: ikke innlogget</p>
+        </NotAuthorized>
+    </AuthorizeView>
+
+    <p class="mb-0">GET /api/auth/me: @result</p>
+
+    <button class="btn btn-sm btn-outline-primary mt-2" @onclick="CallApiAsync"
+            disabled="@(!RendererInfo.IsInteractive)">
+        Kall API-et på nytt
+    </button>
+</div>
+
+@code {
+    private string result = "venter …";
+
+    protected override Task OnInitializedAsync() => CallApiAsync();
+
+    private async Task CallApiAsync()
+    {
+        result = "henter …";
+        var me = await Api.GetCurrentUserAsync();
+        result = me.Success ? $"OK ({me.Data!.Email})" : $"Feil: {me.ErrorMessage}";
+    }
+}

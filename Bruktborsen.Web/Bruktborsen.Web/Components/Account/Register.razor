@@ -1,0 +1,99 @@
+﻿@page "/register"
+@using System.ComponentModel.DataAnnotations
+@inject AuthService Auth
+@inject NavigationManager Navigation
+
+<PageTitle>Opprett konto – Bruktbørsen</PageTitle>
+
+<div class="row justify-content-center">
+    <div class="col-md-7 col-lg-5">
+        <h1 class="h3 mb-4">Opprett konto</h1>
+
+        @if (errorMessage is not null)
+        {
+            <div class="alert alert-danger" role="alert">@errorMessage</div>
+        }
+
+        <EditForm Model="Input" method="post" OnValidSubmit="RegisterAsync" FormName="register">
+            <DataAnnotationsValidator />
+
+            <div class="mb-3">
+                <label for="fullName" class="form-label">Fullt navn</label>
+                <InputText id="fullName" class="form-control" autocomplete="name" @bind-Value="Input.FullName" />
+                <ValidationMessage For="() => Input.FullName" class="text-danger small" />
+            </div>
+
+            <div class="mb-3">
+                <label for="email" class="form-label">E-post</label>
+                <InputText id="email" type="email" class="form-control" autocomplete="username" @bind-Value="Input.Email" />
+                <ValidationMessage For="() => Input.Email" class="text-danger small" />
+            </div>
+
+            <div class="mb-3">
+                <label for="password" class="form-label">Passord</label>
+                <InputText id="password" type="password" class="form-control" autocomplete="new-password"
+                           aria-describedby="passwordHelp" @bind-Value="Input.Password" />
+                <div id="passwordHelp" class="form-text">
+                    Minst 6 tegn, med stor og liten bokstav, tall og spesialtegn.
+                </div>
+                <ValidationMessage For="() => Input.Password" class="text-danger small" />
+            </div>
+
+            <div class="mb-4">
+                <label for="confirm" class="form-label">Gjenta passord</label>
+                <InputText id="confirm" type="password" class="form-control" autocomplete="new-password"
+                           @bind-Value="Input.ConfirmPassword" />
+                <ValidationMessage For="() => Input.ConfirmPassword" class="text-danger small" />
+            </div>
+
+            <button type="submit" class="btn btn-primary w-100">Opprett konto</button>
+        </EditForm>
+
+        <p class="mt-4 text-center">
+            Har du allerede konto? <a href="@($"login?returnUrl={Uri.EscapeDataString(ReturnUrls.Sanitize(ReturnUrl))}")">Logg inn</a>
+        </p>
+    </div>
+</div>
+
+@code {
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+
+    [SupplyParameterFromForm] private RegisterInput? Input { get; set; }
+
+    [SupplyParameterFromQuery] private string? ReturnUrl { get; set; }
+
+    private string? errorMessage;
+
+    protected override void OnInitialized() => Input ??= new();
+
+    private async Task RegisterAsync()
+    {
+        var result = await Auth.RegisterAsync(HttpContext, Input!.FullName.Trim(), Input.Email.Trim(), Input.Password);
+        if (!result.Success)
+        {
+            errorMessage = result.ErrorMessage;
+            return;
+        }
+
+        Navigation.NavigateTo(ReturnUrls.Sanitize(ReturnUrl), forceLoad: true);
+    }
+
+    private sealed class RegisterInput
+    {
+        [Required(ErrorMessage = "Skriv inn navnet ditt")]
+        [MaxLength(100, ErrorMessage = "Navnet kan maks være 100 tegn")]
+        public string FullName { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Skriv inn e-postadressen din")]
+        [EmailAddress(ErrorMessage = "Ugyldig e-postadresse")]
+        public string Email { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Velg et passord")]
+        [MinLength(6, ErrorMessage = "Passordet må være minst 6 tegn")]
+        public string Password { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Gjenta passordet")]
+        [Compare(nameof(Password), ErrorMessage = "Passordene er ikke like")]
+        public string ConfirmPassword { get; set; } = string.Empty;
+    }
+}

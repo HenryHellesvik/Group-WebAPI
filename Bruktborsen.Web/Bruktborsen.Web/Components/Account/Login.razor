@@ -1,0 +1,76 @@
+﻿@page "/login"
+@using System.ComponentModel.DataAnnotations
+@inject AuthService Auth
+@inject NavigationManager Navigation
+
+<PageTitle>Logg inn – Bruktbørsen</PageTitle>
+
+<div class="row justify-content-center">
+    <div class="col-md-7 col-lg-5">
+        <h1 class="h3 mb-4">Logg inn</h1>
+
+        @if (errorMessage is not null)
+        {
+            <div class="alert alert-danger" role="alert">@errorMessage</div>
+        }
+
+        <EditForm Model="Input" method="post" OnValidSubmit="LoginAsync" FormName="login">
+            <DataAnnotationsValidator />
+
+            <div class="mb-3">
+                <label for="email" class="form-label">E-post</label>
+                <InputText id="email" type="email" class="form-control" autocomplete="username"
+                           @bind-Value="Input.Email" />
+                <ValidationMessage For="() => Input.Email" class="text-danger small" />
+            </div>
+
+            <div class="mb-4">
+                <label for="password" class="form-label">Passord</label>
+                <InputText id="password" type="password" class="form-control" autocomplete="current-password"
+                           @bind-Value="Input.Password" />
+                <ValidationMessage For="() => Input.Password" class="text-danger small" />
+            </div>
+
+            <button type="submit" class="btn btn-primary w-100">Logg inn</button>
+        </EditForm>
+
+        <p class="mt-4 text-center">
+            Ny på Bruktbørsen? <a href="@($"register?returnUrl={Uri.EscapeDataString(ReturnUrls.Sanitize(ReturnUrl))}")">Opprett konto</a>
+        </p>
+    </div>
+</div>
+
+@code {
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+
+    [SupplyParameterFromForm] private LoginInput? Input { get; set; }
+
+    [SupplyParameterFromQuery] private string? ReturnUrl { get; set; }
+
+    private string? errorMessage;
+
+    protected override void OnInitialized() => Input ??= new();
+
+    private async Task LoginAsync()
+    {
+        var result = await Auth.LoginAsync(HttpContext, Input!.Email.Trim(), Input.Password);
+        if (!result.Success)
+        {
+            errorMessage = result.ErrorMessage;
+            return;
+        }
+
+        // Full omlasting, så interaktive komponenter starter med ny innloggingsstatus
+        Navigation.NavigateTo(ReturnUrls.Sanitize(ReturnUrl), forceLoad: true);
+    }
+
+    private sealed class LoginInput
+    {
+        [Required(ErrorMessage = "Skriv inn e-postadressen din")]
+        [EmailAddress(ErrorMessage = "Ugyldig e-postadresse")]
+        public string Email { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Skriv inn passordet ditt")]
+        public string Password { get; set; } = string.Empty;
+    }
+}

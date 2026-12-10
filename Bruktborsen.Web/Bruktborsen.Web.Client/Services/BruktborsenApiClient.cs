@@ -1,4 +1,5 @@
 ﻿using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -16,8 +17,13 @@ public static class ApiJson
     };
 }
 
-// Implementasjonen av IBruktborsenApi. All HTTP, JSON og feiloversettelse skjer her, så komponentene bare trenger å forholde seg til ApiResult.
-public class BruktborsenApiClient(HttpClient http, ILogger<BruktborsenApiClient> logger) : IBruktborsenApi
+// Implementasjonen av IBruktborsenApi. All HTTP, JSON og feiloversettelse skjer her,
+// så komponentene bare trenger å forholde seg til ApiResult.
+// Stiene er relative (uten "/" først) slik at de legges til HttpClient.BaseAddress.
+public class BruktborsenApiClient(
+    HttpClient http,
+    IApiTokenSource tokenSource,
+    ILogger<BruktborsenApiClient> logger) : IBruktborsenApi
 {
     // ---------- Annonser ----------
 
@@ -34,10 +40,10 @@ public class BruktborsenApiClient(HttpClient http, ILogger<BruktborsenApiClient>
         PostAsync<ListingDetailsDto>("api/listings", request);
 
     public Task<ApiResult<ListingDetailsDto>> UpdateListingAsync(int id, ListingRequest request) =>
-        SendAsync<ListingDetailsDto>(() => http.PutAsJsonAsync($"api/listings/{id}", request, ApiJson.Options));
+        PutAsync<ListingDetailsDto>($"api/listings/{id}", request);
 
     public Task<ApiResult> RemoveListingAsync(int id) =>
-        SendAsync(() => http.DeleteAsync($"api/listings/{id}"));
+        DeleteAsync($"api/listings/{id}");
 
     // ---------- Kategorier ----------
 
@@ -48,10 +54,10 @@ public class BruktborsenApiClient(HttpClient http, ILogger<BruktborsenApiClient>
         PostAsync<CategoryDto>("api/categories", request);
 
     public Task<ApiResult<CategoryDto>> UpdateCategoryAsync(int id, CategoryRequest request) =>
-        SendAsync<CategoryDto>(() => http.PutAsJsonAsync($"api/categories/{id}", request, ApiJson.Options));
+        PutAsync<CategoryDto>($"api/categories/{id}", request);
 
     public Task<ApiResult> DeleteCategoryAsync(int id) =>
-        SendAsync(() => http.DeleteAsync($"api/categories/{id}"));
+        DeleteAsync($"api/categories/{id}");
 
     // ---------- Bud ----------
 
@@ -82,7 +88,7 @@ public class BruktborsenApiClient(HttpClient http, ILogger<BruktborsenApiClient>
         PostAsync<FavoriteDto>($"api/favorites/{listingId}");
 
     public Task<ApiResult> RemoveFavoriteAsync(int listingId) =>
-        SendAsync(() => http.DeleteAsync($"api/favorites/{listingId}"));
+        DeleteAsync($"api/favorites/{listingId}");
 
     // ---------- Analyse ----------
 
@@ -105,20 +111,32 @@ public class BruktborsenApiClient(HttpClient http, ILogger<BruktborsenApiClient>
 
     // ---------- Hjelpemetoder ----------
 
-    private Task<ApiResult<T>> GetAsync<T>(string url) =>
-        SendAsync<T>(() => http.GetAsync(url));
+    private Task<ApiResult<T>> GetAsync<T>(string url) => SendAsync<T>(HttpMethod.Get, url);
 
-    private Task<ApiResult<T>> PostAsync<T>(string url, object? body = null) =>
-        SendAsync<T>(() => body is null
-            ? http.PostAsync(url, null)
-            : http.PostAsJsonAsync(url, body, ApiJson.Options));
+    private Task<ApiResult<T>> PostAsync<T>(string url, object? body = null) => SendAsync<T>(HttpMethod.Post, url, body);
 
-    // Kall som returnerer data
-    private async Task<ApiResult<T>> SendAsync<T>(Func<Task<HttpResponseMessage>> send)
+    private Task<ApiResult<T>> PutAsync<T>(string url, object body) => SendAsync<T>(HttpMethod.Put, url, body);
+
+    // Bygger forespørselen og legger på token hvis vi har et (bare på serveren)
+    private async Task<HttpResponseMessage> SendRequestAsync(HttpMethod method, string url, object? body)
+    {
+        using var request = new HttpRequestMessage(method, url);
+
+        if (body is not null)
+            request.Content = JsonContent.Create(body, body.GetType(), options: ApiJson.Options);
+
+        var token = await tokenSource.GetAccessTokenAsync();
+        if (!string.IsNullOrEmpty(token))
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        return await http.SendAsync(request);
+    }
+    
+    private async Task<ApiResult<T>> SendAsync<T>(HttpMethod method, string url, object? body = null)
     {
         try
         {
-            using var response = await send();
+            using var response = await SendRequestAsync(method, url, body);
 
             if (!response.IsSuccessStatusCode)
                 return ApiResult<T>.FromError(await ReadErrorAsync(response));
@@ -134,13 +152,12 @@ public class BruktborsenApiClient(HttpClient http, ILogger<BruktborsenApiClient>
             return ApiResult<T>.FromError(HandleException(ex));
         }
     }
-
-    // Kall uten data i svaret (DELETE osv.)
-    private async Task<ApiResult> SendAsync(Func<Task<HttpResponseMessage>> send)
+    
+    private async Task<ApiResult> DeleteAsync(string url)
     {
         try
         {
-            using var response = await send();
+            using var response = await SendRequestAsync(HttpMethod.Delete, url, null);
 
             return response.IsSuccessStatusCode
                 ? ApiResult.Ok((int)response.StatusCode)
@@ -151,8 +168,7 @@ public class BruktborsenApiClient(HttpClient http, ILogger<BruktborsenApiClient>
             return HandleException(ex);
         }
     }
-
-    // Leser ProblemDetails fra API-et.
+    
     private static async Task<ApiResult> ReadErrorAsync(HttpResponseMessage response)
     {
         var status = (int)response.StatusCode;
@@ -188,8 +204,8 @@ public class BruktborsenApiClient(HttpClient http, ILogger<BruktborsenApiClient>
             }
         }
         catch (JsonException)
-        { 
-            // Svaret var ikke JSON.
+        {
+            // Svaret var ikke JSON. Da brukes standardmeldingen under.
         }
 
         var message =
@@ -214,6 +230,7 @@ public class BruktborsenApiClient(HttpClient http, ILogger<BruktborsenApiClient>
         403 => "Du har ikke tilgang til å gjøre dette.",
         404 => "Vi fant ikke det du lette etter. Det kan ha blitt fjernet.",
         409 => "Handlingen kunne ikke gjennomføres fordi noe er endret. Last siden på nytt og prøv igjen.",
+        502 => "Får ikke kontakt med Bruktbørsen akkurat nå. Prøv igjen om litt.",
         >= 500 => "Det oppstod en feil hos Bruktbørsen. Prøv igjen om litt.",
         _ => $"Noe gikk galt (feilkode {status})."
     };

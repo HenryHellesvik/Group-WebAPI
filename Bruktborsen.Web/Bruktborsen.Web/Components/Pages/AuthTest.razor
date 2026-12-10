@@ -1,0 +1,41 @@
+﻿@page "/auth-test"
+@attribute [Authorize]
+@attribute [StreamRendering]
+@inject IBruktborsenApi Api
+
+@* MIDLERTIDIG: test av innlogging i tre render modes. Slettes senere. *@
+
+<PageTitle>Auth-test</PageTitle>
+
+<h1>Auth-test</h1>
+
+<h2 class="h5 mt-4">1. Static SSR (denne siden)</h2>
+<div class="border rounded p-3 mb-3">
+    <p class="mb-1">Innlogget som <strong>@userName</strong>, roller: @roles</p>
+    <p class="mb-0">GET /api/listings/my: @myListings</p>
+</div>
+
+<h2 class="h5">2. InteractiveServer</h2>
+<AuthCheck @rendermode="InteractiveServer" />
+
+<h2 class="h5">3. InteractiveWebAssembly (kaller via /bff-proxyen)</h2>
+<AuthCheck @rendermode="InteractiveWebAssembly" />
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    private string? userName;
+    private string roles = "–";
+    private string myListings = "henter …";
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = (await AuthState).User;
+        userName = user.Identity?.Name;
+        var userRoles = user.FindAll(System.Security.Claims.ClaimTypes.Role).Select(c => c.Value).ToList();
+        if (userRoles.Count > 0) roles = string.Join(", ", userRoles);
+
+        var result = await Api.GetMyListingsAsync();
+        myListings = result.Success ? $"OK ({result.Data!.Count} annonser)" : $"Feil: {result.ErrorMessage}";
+    }
+}
