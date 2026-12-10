@@ -21,14 +21,33 @@ public class AuthController(UserManager<ApplicationUser> userManager) : Controll
         var user = await userManager.GetUserAsync(User);
         if (user == null) return Unauthorized();
 
-        var roles = await userManager.GetRolesAsync(user);
-
-        return Ok(new UserInfoDto
-        {
-            Id = user.Id,
-            Email = user.Email ?? string.Empty,
-            FullName = user.FullName,
-            Roles = roles.ToList()
-        });
+        return Ok(await ToDtoAsync(user));
     }
+
+    // PUT /api/auth/me
+    // MapIdentityApi sin /register tar bare e-post og passord,
+    [HttpPut("me")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<UserInfoDto>> UpdateMe(UpdateProfileDto dto)
+    {
+        var user = await userManager.GetUserAsync(User);
+        if (user == null) return Unauthorized();
+
+        user.FullName = dto.FullName.Trim();
+        var result = await userManager.UpdateAsync(user);
+        if (!result.Succeeded)
+            return Problem(detail: "Kunne ikke oppdatere profilen.", statusCode: StatusCodes.Status400BadRequest);
+
+        return Ok(await ToDtoAsync(user));
+    }
+
+    private async Task<UserInfoDto> ToDtoAsync(ApplicationUser user) => new()
+    {
+        Id = user.Id,
+        Email = user.Email ?? string.Empty,
+        FullName = user.FullName,
+        Roles = (await userManager.GetRolesAsync(user)).ToList()
+    };
 }
