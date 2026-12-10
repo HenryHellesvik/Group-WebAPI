@@ -1,16 +1,20 @@
-using Bruktborsen.Web.Client.Pages;
+using Bruktborsen.Web.Client.Services;
 using Bruktborsen.Web.Components;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents()
     .AddInteractiveWebAssemblyComponents();
 
+var apiBaseUrl = builder.Configuration["Api:BaseUrl"]
+                 ?? throw new InvalidOperationException("Api:BaseUrl mangler i appsettings.json.");
+
+builder.Services.AddHttpClient<IBruktborsenApi, BruktborsenApiClient>(client =>
+    client.BaseAddress = new Uri(apiBaseUrl));
+
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
     app.UseWebAssemblyDebugging();
@@ -18,7 +22,6 @@ if (app.Environment.IsDevelopment())
 else
 {
     app.UseExceptionHandler("/Error", createScopeForErrors: true);
-    // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
     app.UseHsts();
 }
 

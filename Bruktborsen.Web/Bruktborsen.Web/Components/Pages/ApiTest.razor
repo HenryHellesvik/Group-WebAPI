@@ -1,0 +1,80 @@
+﻿@page "/api-test"
+@attribute [StreamRendering]
+@inject IBruktborsenApi Api
+
+@* MIDLERTIDIG side for å sjekke steg 2. Slettes når forsiden er på plass. *@
+
+<PageTitle>API-test</PageTitle>
+
+<h1>API-test</h1>
+<p class="text-muted">Sjekker at API-klienten henter data og oversetter feil til norske meldinger.</p>
+
+@if (loading)
+{
+    <p>Henter data fra API-et …</p>
+}
+else
+{
+    <h2 class="h4 mt-4">Kategorier</h2>
+    @if (categories!.Success)
+    {
+        <p>@string.Join(", ", categories.Data!.Select(c => c.Name))</p>
+    }
+    else
+    {
+        <div class="alert alert-danger">@categories.ErrorMessage</div>
+    }
+
+    <h2 class="h4 mt-4">Fem nyeste annonser</h2>
+    @if (listings!.Success)
+    {
+        <table class="table">
+            <thead>
+            <tr><th>Tittel</th><th>Kategori</th><th>Tilstand</th><th class="text-end">Pris</th><th>Lagt ut</th></tr>
+            </thead>
+            <tbody>
+            @foreach (var l in listings.Data!.Take(5))
+            {
+                <tr>
+                    <td>@l.Title</td>
+                    <td>@l.CategoryName</td>
+                    <td>@Display.Label(l.Condition)</td>
+                    <td class="text-end">@Display.Price(l.Price)</td>
+                    <td>@Display.TimeAgo(l.CreatedDate)</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+        <p>Totalt @listings.Data!.Count aktive annonser.</p>
+    }
+    else
+    {
+        <div class="alert alert-danger">@listings.ErrorMessage</div>
+    }
+
+    <h2 class="h4 mt-4">Feilhåndtering</h2>
+    <ul>
+        <li>Annonse som ikke finnes (404): <strong>@notFound!.ErrorMessage</strong></li>
+        <li>Mine annonser uten innlogging (401): <strong>@unauthorized!.ErrorMessage</strong></li>
+        <li>Ugyldig filter (400): <strong>@badRequest!.ErrorMessage</strong></li>
+    </ul>
+}
+
+@code {
+    private bool loading = true;
+    private ApiResult<List<CategoryDto>>? categories;
+    private ApiResult<List<ListingDto>>? listings;
+    private ApiResult? notFound;
+    private ApiResult? unauthorized;
+    private ApiResult? badRequest;
+
+    protected override async Task OnInitializedAsync()
+    {
+        categories = await Api.GetCategoriesAsync();
+        listings = await Api.SearchListingsAsync(new ListingQuery { Sort = ListingSort.Newest });
+        notFound = await Api.GetListingAsync(999999);
+        unauthorized = await Api.GetMyListingsAsync();
+        badRequest = await Api.SearchListingsAsync(new ListingQuery { MinPrice = 500, MaxPrice = 100 });
+        loading = false;
+    }
+}
