@@ -1,0 +1,363 @@
+﻿@page "/annonser/ny"
+@page "/annonser/{Id:int}/rediger"
+@attribute [Authorize]
+@rendermode InteractiveAuto
+@using System.Security.Claims
+@inject IBruktborsenApi Api
+@inject NavigationManager Navigation
+
+<PageTitle>@(IsEdit ? "Endre annonse" : "Legg ut annonse") – Bruktbørsen</PageTitle>
+
+<div class="mx-auto" style="max-width: 760px">
+    <h1 class="h3 mb-1">@(IsEdit ? "Endre annonse" : "Legg ut annonse")</h1>
+    <p class="text-muted mb-4">
+        @(IsEdit
+            ? "Hvis du endrer prisen, lagres den gamle prisen i prishistorikken."
+            : "Velg kategori og tilstand først, så foreslår vi en pris basert på faktiske salg.")
+    </p>
+
+    @if (State is null)
+    {
+        <div class="d-flex align-items-center gap-2 text-muted py-5">
+            <div class="spinner-border spinner-border-sm" role="status"></div>
+            Laster skjemaet …
+        </div>
+    }
+    else if (State.Error is not null)
+    {
+        <div class="alert alert-danger" role="alert">@State.Error</div>
+        <a href="mine-sider">Tilbake til Mine sider</a>
+    }
+    else if (CannotEditReason is not null)
+    {
+        <div class="alert alert-warning" role="alert">@CannotEditReason</div>
+        <a href="annonser/@Id">Tilbake til annonsen</a>
+    }
+    else
+    {
+        <EditForm Model="_model" OnValidSubmit="SaveAsync">
+            <DataAnnotationsValidator />
+
+            @* Låst til siden er interaktiv, så ingenting som skrives inn går tapt *@
+            <fieldset disabled="@(_busy || !RendererInfo.IsInteractive)">
+
+                @* ---------- 1. Hva selger du? ---------- *@
+                <section class="card shadow-sm mb-3">
+                    <div class="card-body">
+                        <h2 class="h6 mb-3">1. Hva selger du?</h2>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold" for="title">Tittel</label>
+                            <InputText id="title" class="form-control" @bind-Value="_model.Title"
+                                       placeholder="F.eks. Grå 3-seter sofa fra IKEA" />
+                            <ValidationMessage For="() => _model.Title" class="text-danger small" />
+                        </div>
+
+                        <div class="row g-3">
+                            <div class="col-sm-7">
+                                <label class="form-label fw-semibold" for="category">Kategori</label>
+                                <InputSelect id="category" class="form-select" @bind-Value="_model.CategoryId"
+                                             @bind-Value:after="OnSelectionChangedAsync">
+                                    <option value="">Velg kategori …</option>
+                                    @foreach (var category in State.Categories)
+                                    {
+                                        <option value="@category.Id">@category.Name</option>
+                                    }
+                                </InputSelect>
+                                <ValidationMessage For="() => _model.CategoryId" class="text-danger small" />
+                            </div>
+                            <div class="col-sm-5">
+                                <label class="form-label fw-semibold" for="condition">Tilstand</label>
+                                <InputSelect id="condition" class="form-select" @bind-Value="_model.Condition"
+                                             @bind-Value:after="OnSelectionChangedAsync">
+                                    @foreach (var c in Display.AllConditions)
+                                    {
+                                        <option value="@c">@Display.Label(c)</option>
+                                    }
+                                </InputSelect>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                @* ---------- 2. Pris med prisforslag ---------- *@
+                <section class="card shadow-sm mb-3">
+                    <div class="card-body">
+                        <h2 class="h6 mb-3">2. Pris</h2>
+
+                        <div class="suggestion-box mb-3" aria-live="polite">
+                            @if (_model.CategoryId is null)
+                            {
+                                <span class="text-muted">Velg kategori for å få et prisforslag.</span>
+                            }
+                            else if (_loadingSuggestion)
+                            {
+                                <span class="text-muted">
+                                    <span class="spinner-border spinner-border-sm me-1" role="status"></span>
+                                    Beregner prisforslag …
+                                </span>
+                            }
+                            else if (SuggestedPrice is int suggested)
+                            {
+                                <div class="small text-muted">
+                                    Foreslått pris for «@Display.Label(_model.Condition)» i @CategoryName
+                                </div>
+                                <div class="fs-3 fw-bold">@Display.Price(suggested)</div>
+                                <div class="small text-muted">
+                                    Basert på @State.Suggestion!.SalesCount solgte annonser i kategorien, justert for tilstand.
+                                </div>
+                                @if (StatsText is not null)
+                                {
+                                    <div class="small mt-2">@StatsText</div>
+                                }
+                            }
+                            else
+                            {
+                                <strong>Ikke nok data ennå.</strong>
+                                <span>@(State.Suggestion?.Message ?? "Vi har for få salg i kategorien til å foreslå en pris.")</span>
+                                <span>Sett en pris du synes er rimelig.</span>
+                            }
+                        </div>
+
+                        <label class="form-label fw-semibold" for="price">Din pris</label>
+                        <div class="d-flex flex-wrap gap-2">
+                            <div class="input-group" style="max-width: 16rem">
+                                <InputNumber id="price" class="form-control" @bind-Value="_model.Price" min="1" />
+                                <span class="input-group-text">kr</span>
+                            </div>
+                            @if (SuggestedPrice is int s && _model.Price != s)
+                            {
+                                <button type="button" class="btn btn-outline-success" @onclick="() => _model.Price = s">
+                                    Bruk forslaget (@Display.Price(s))
+                                </button>
+                            }
+                        </div>
+                        <ValidationMessage For="() => _model.Price" class="text-danger small" />
+
+                        @if (PriceFeedback is { } feedback)
+                        {
+                            <div class="alert alert-@feedback.Css py-2 mt-3 mb-0 small">@feedback.Text</div>
+                        }
+                    </div>
+                </section>
+
+                @* ---------- 3. Beskrivelse og bilde ---------- *@
+                <section class="card shadow-sm mb-3">
+                    <div class="card-body">
+                        <h2 class="h6 mb-3">3. Beskrivelse og bilde</h2>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold" for="description">Beskrivelse</label>
+                            <InputTextArea id="description" class="form-control" rows="6" @bind-Value="_model.Description"
+                                           placeholder="Mål, alder, eventuelle feil, henting/levering …" />
+                            <div class="d-flex justify-content-between">
+                                <ValidationMessage For="() => _model.Description" class="text-danger small" />
+                                <span class="small text-muted ms-auto">@(_model.Description?.Length ?? 0) / 2000</span>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="form-label fw-semibold" for="image">Bilde-URL <span class="fw-normal text-muted">(valgfritt)</span></label>
+                            <InputText id="image" class="form-control" @bind-Value="_model.ImageUrl" placeholder="https://…" />
+                            <ValidationMessage For="() => _model.ImageUrl" class="text-danger small" />
+                            @if (Uri.TryCreate(_model.ImageUrl, UriKind.Absolute, out var imageUri)
+                                 && (imageUri.Scheme == "https" || imageUri.Scheme == "http"))
+                            {
+                                <img src="@_model.ImageUrl" alt="Forhåndsvisning av bildet" class="image-preview rounded mt-2" />
+                            }
+                        </div>
+                    </div>
+                </section>
+
+                @if (_error is not null)
+                {
+                    <div class="alert alert-danger" role="alert">@_error</div>
+                }
+
+                <div class="d-flex justify-content-end gap-2">
+                    <a class="btn btn-outline-secondary" href="@CancelUrl">Avbryt</a>
+                    <button type="submit" class="btn btn-success">
+                        @(_busy ? "Lagrer …" : IsEdit ? "Lagre endringer" : "Publiser annonse")
+                    </button>
+                </div>
+            </fieldset>
+        </EditForm>
+    }
+</div>
+
+@code {
+    [Parameter] public int? Id { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    // Hentes under prerendering og gjenbrukes når siden blir interaktiv
+    [PersistentState] public EditData? State { get; set; }
+
+    private ListingRequest _model = new();
+    private string? _userId;
+    private bool _busy;
+    private bool _loadingSuggestion;
+    private string? _error;
+
+    private bool IsEdit => Id is not null;
+    private string CancelUrl => IsEdit ? $"annonser/{Id}" : "mine-sider";
+
+    protected override async Task OnInitializedAsync()
+    {
+        _userId = (await AuthState).User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+        State ??= await LoadAsync();
+
+        if (State.Existing is { } existing)
+            _model = ListingRequest.FromListing(existing);
+    }
+
+    // ---------- Henting ----------
+
+    private async Task<EditData> LoadAsync()
+    {
+        var data = new EditData();
+
+        var categoriesTask = Api.GetCategoriesAsync();
+        var listingTask = Id is int id ? Api.GetListingAsync(id) : null;
+        await Task.WhenAll(new Task?[] { categoriesTask, listingTask }.OfType<Task>());
+
+        if (!categoriesTask.Result.Success)
+        {
+            data.Error = categoriesTask.Result.ErrorMessage;
+            return data;
+        }
+        data.Categories = categoriesTask.Result.Data!;
+
+        if (listingTask is not null)
+        {
+            if (!listingTask.Result.Success)
+            {
+                data.Error = listingTask.Result.ErrorMessage;
+                return data;
+            }
+            data.Existing = listingTask.Result.Data;
+        }
+
+        // Ved endring vises prisforslaget med en gang
+        if (data.Existing is { } e)
+            (data.Suggestion, data.Stats) = await LoadSuggestionAsync(e.CategoryId, e.Condition);
+
+        return data;
+    }
+
+    private async Task<(PriceSuggestionDto?, CategoryStatsDto?)> LoadSuggestionAsync(int categoryId, Condition condition)
+    {
+        var suggestionTask = Api.GetPriceSuggestionAsync(categoryId, condition);
+        var statsTask = Api.GetCategoryStatsAsync(categoryId);
+        await Task.WhenAll(suggestionTask, statsTask);
+        return (suggestionTask.Result.Data, statsTask.Result.Data);
+    }
+
+    // Kjøres når kategori eller tilstand endres
+    private async Task OnSelectionChangedAsync()
+    {
+        if (_model.CategoryId is not int categoryId)
+        {
+            State!.Suggestion = null;
+            State.Stats = null;
+            return;
+        }
+
+        _loadingSuggestion = true;
+        var condition = _model.Condition;
+        var (suggestion, stats) = await LoadSuggestionAsync(categoryId, condition);
+
+        // Ignorer svaret hvis brukeren har rukket å endre valget igjen
+        if (_model.CategoryId != categoryId || _model.Condition != condition) return;
+
+        State!.Suggestion = suggestion;
+        State.Stats = stats;
+        _loadingSuggestion = false;
+    }
+
+    // ---------- Lagring ----------
+
+    private async Task SaveAsync()
+    {
+        _busy = true;
+        _error = null;
+
+        var result = Id is int id
+            ? await Api.UpdateListingAsync(id, _model)
+            : await Api.CreateListingAsync(_model);
+
+        if (result.Success)
+        {
+            var flag = IsEdit ? "endret" : "opprettet";
+            Navigation.NavigateTo($"annonser/{result.Data!.Id}?{flag}=1");
+            return;
+        }
+
+        _error = result.ErrorMessage;
+        _busy = false;
+    }
+
+    // ---------- Analyse og tekster ----------
+
+    private string? CategoryName =>
+        State?.Categories.FirstOrDefault(c => c.Id == _model.CategoryId)?.Name;
+
+    private int? SuggestedPrice =>
+        State?.Suggestion is { HasEnoughData: true, SuggestedPrice: int price } ? price : null;
+
+    private string? StatsText
+    {
+        get
+        {
+            if (State?.Stats is not { SoldCount: > 0 } stats) return null;
+
+            var parts = new List<string> { $"{stats.SoldCount} varer er solgt i {stats.CategoryName}." };
+            if (stats.AverageDaysToSell is double days)
+                parts.Add($"Det tar i snitt {(int)Math.Round(days)} dager å selge.");
+            if (stats.AverageDiscountPercent is double discount && discount > 0.5)
+                parts.Add($"Selgerne gikk i snitt ned {(int)Math.Round(discount)} % fra utropsprisen.");
+
+            return string.Join(" ", parts);
+        }
+    }
+
+    // Sammenligner brukerens pris med forslaget
+    private (string Css, string Text)? PriceFeedback
+    {
+        get
+        {
+            if (_model.Price is not int price || price <= 0 || SuggestedPrice is not int suggested || suggested <= 0)
+                return null;
+
+            var diff = (price - suggested) * 100.0 / suggested;
+            var percent = (int)Math.Round(Math.Abs(diff));
+
+            if (diff > 25)
+                return ("warning", $"Prisen din er {percent} % høyere enn forslaget. Høye priser tar ofte lengre tid å selge, og kjøpere vil trolig by lavere.");
+            if (diff < -25)
+                return ("info", $"Prisen din er {percent} % lavere enn forslaget. Den blir trolig solgt raskt, men du kan sannsynligvis få mer.");
+            if (percent < 5)
+                return ("success", "Prisen din er i tråd med forslaget.");
+
+            return ("success", $"Prisen din er {percent} % {(diff > 0 ? "over" : "under")} forslaget, som er innenfor det vanlige.");
+        }
+    }
+
+    private string? CannotEditReason =>
+        State?.Existing is not { } existing ? null
+        : existing.SellerId != _userId ? "Du kan bare endre dine egne annonser."
+        : existing.Status == ListingStatus.Sold ? "Annonsen er solgt og kan ikke endres."
+        : existing.Status == ListingStatus.Removed ? "Annonsen er fjernet og kan ikke endres."
+        : null;
+
+    // Alt som persisteres fra prerendering til interaktiv modus
+    public class EditData
+    {
+        public List<CategoryDto> Categories { get; set; } = [];
+        public ListingDetailsDto? Existing { get; set; }
+        public PriceSuggestionDto? Suggestion { get; set; }
+        public CategoryStatsDto? Stats { get; set; }
+        public string? Error { get; set; }
+    }
+}

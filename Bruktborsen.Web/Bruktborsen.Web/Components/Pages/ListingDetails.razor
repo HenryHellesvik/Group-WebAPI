@@ -59,6 +59,18 @@ else
                             LoginUrl="@LoginUrl" />
         }
     </header>
+    
+    @if (Created is not null)
+    {
+        <div class="alert alert-success" role="status">
+            <strong>Annonsen er publisert!</strong> Den vises nå i søket. Bud dukker opp under
+            <a href="mine-sider">Mine sider</a>.
+        </div>
+    }
+    else if (Updated is not null)
+    {
+        <div class="alert alert-success" role="status">Endringene er lagret.</div>
+    }
 
     @if (_listing.Status == ListingStatus.Sold)
     {
@@ -200,6 +212,9 @@ else
 
 @code {
     [Parameter] public int Id { get; set; }
+    
+    [SupplyParameterFromQuery(Name = "opprettet")] private string? Created { get; set; }
+    [SupplyParameterFromQuery(Name = "endret")] private string? Updated { get; set; }
 
     [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
 

@@ -46,7 +46,12 @@ public class ListingRequest
 
     [MaxLength(500, ErrorMessage = "Bildeadressen er for lang")]
     [Url(ErrorMessage = "Bildeadressen må være en gyldig URL (https://…)")]
-    public string? ImageUrl { get; set; }
+    public string? ImageUrl
+    {
+        get => imageUrl;
+        set => imageUrl = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    }
+    private string? imageUrl;
 
     [Required(ErrorMessage = "Velg en kategori")]
     [Range(1, int.MaxValue, ErrorMessage = "Velg en kategori")]
