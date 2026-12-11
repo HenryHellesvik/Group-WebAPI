@@ -1,17 +1,18 @@
 ﻿@page "/Error"
 @using System.Diagnostics
 
-<PageTitle>Error</PageTitle>
+<PageTitle>Noe gikk galt – Bruktbørsen</PageTitle>
 
-<h1 class="text-danger">Error.</h1>
-<h2 class="text-danger">An error occurred while processing your request.</h2>
-
-@if (ShowRequestId)
-{
-    <p>
-        <strong>Request ID:</strong> <code>@RequestId</code>
-    </p>
-}
+<div class="text-center py-5">
+    <i class="bi bi-exclamation-triangle display-4 text-danger d-block mb-3" aria-hidden="true"></i>
+    <h1 class="h3">Noe gikk galt</h1>
+    <p class="text-body-secondary">Det oppstod en uventet feil. Prøv igjen, eller gå tilbake til forsiden.</p>
+    @if (ShowRequestId)
+    {
+        <p class="small text-body-secondary">Feil-ID: <code>@RequestId</code></p>
+    }
+    <a class="btn btn-primary" href="/">Til forsiden</a>
+</div>
 
 <h3>Development Mode</h3>
 <p>

@@ -37,6 +37,11 @@ else if (!_listingResult.Success)
 else
 {
     <PageTitle>@_listing!.Title – Bruktbørsen</PageTitle>
+    
+    // Metabeskrivelse. Søkelighet for søkemotorer
+    <HeadContent>
+        <meta name="description" content="@($"{_listing.Title} til {_listing.CategoryName} – {Display.Price(_listing.Price)}, {Display.Label(_listing.Condition).ToLowerInvariant()}.")" />
+    </HeadContent>
 
     <nav aria-label="Brødsmuler" class="mb-3">
         <ol class="breadcrumb small mb-0">

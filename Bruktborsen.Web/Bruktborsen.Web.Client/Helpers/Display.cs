@@ -15,10 +15,10 @@ public static class Display
 
     public static string Label(Condition condition) => condition switch
     {
-        Condition.New => "Ny",
-        Condition.LikeNew => "Som ny",
-        Condition.Good => "Pent brukt",
-        Condition.Used => "Brukt",
+        Condition.New => "Forseglet",
+        Condition.LikeNew => "Komplett i eske",
+        Condition.Good => "Med eske",
+        Condition.Used => "Kun spillet",
         Condition.Defect => "Defekt",
         _ => condition.ToString()
     };

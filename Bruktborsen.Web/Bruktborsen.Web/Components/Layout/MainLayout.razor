@@ -1,4 +1,5 @@
 ﻿@inherits LayoutComponentBase
+@inject NavigationManager Navigation
 
 <nav class="navbar navbar-expand-lg bg-primary mb-4" data-bs-theme="dark">
     <div class="container">
@@ -48,7 +49,7 @@
                         </form>
                     </Authorized>
                     <NotAuthorized>
-                        <a class="btn btn-outline-light btn-sm" href="login">
+                        <a class="btn btn-outline-light btn-sm" href="@LoginUrl">
                             <i class="bi bi-box-arrow-in-right me-1" aria-hidden="true"></i>Logg inn
                         </a>
                     </NotAuthorized>
@@ -67,3 +68,17 @@
     <a href="." class="reload">Last inn på nytt</a>
     <span class="dismiss">🗙</span>
 </div>
+
+@code {
+    // Sender brukeren tilbake til samme side etter innlogging
+    private string LoginUrl
+    {
+        get
+        {
+            var path = "/" + Navigation.ToBaseRelativePath(Navigation.Uri);
+            return path == "/" || path.StartsWith("/login") || path.StartsWith("/register")
+                ? "login"
+                : $"login?returnUrl={Uri.EscapeDataString(path)}";
+        }
+    }
+}
