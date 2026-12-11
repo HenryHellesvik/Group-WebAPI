@@ -1,0 +1,141 @@
+﻿@* Interaktiv øy: gi bud / trekk bud. Feil fra API-et (f.eks. 409) vises som tekst. *@
+@inject IBruktborsenApi Api
+
+<div class="card shadow-sm">
+    <div class="card-body">
+        <h2 class="h5 mb-3">Gi bud</h2>
+
+        @if (!IsLoggedIn)
+        {
+            <p class="text-muted">Du må være logget inn for å gi bud.</p>
+            <a class="btn btn-success w-100" href="@LoginUrl">Logg inn for å gi bud</a>
+        }
+        else if (_pendingOfferId is not null)
+        {
+            <div class="alert alert-info">
+                Ditt bud på <strong>@Display.Price(_pendingAmount ?? 0)</strong> venter på svar fra selgeren.
+            </div>
+            <button class="btn btn-outline-danger w-100" @onclick="WithdrawAsync"
+                    disabled="@(_busy || !RendererInfo.IsInteractive)">
+                @(_busy ? "Trekker …" : "Trekk budet")
+            </button>
+        }
+        else
+        {
+            <EditForm Model="_request" OnValidSubmit="SubmitAsync">
+                <DataAnnotationsValidator />
+
+                <label class="form-label fw-semibold" for="bid-amount">Ditt bud</label>
+                <div class="input-group input-group-lg mb-1">
+                    <InputNumber id="bid-amount" class="form-control" @bind-Value="_request.Amount" min="1" />
+                    <span class="input-group-text">kr</span>
+                </div>
+                <ValidationMessage For="() => _request.Amount" class="text-danger small" />
+                <p class="small text-muted mb-2">Minste bud er @Display.Price(MinimumBid) (50 % av prisen).</p>
+
+                <div class="d-flex flex-wrap gap-1 mb-3">
+                    @foreach (var amount in QuickAmounts)
+                    {
+                        <button type="button" class="btn btn-sm btn-outline-secondary"
+                                disabled="@(!RendererInfo.IsInteractive)"
+                                @onclick="() => _request.Amount = amount">
+                            @Display.Price(amount)
+                        </button>
+                    }
+                </div>
+
+                @if (_request.Amount > AskingPrice)
+                {
+                    <p class="small text-warning-emphasis">Budet er høyere enn prisen selgeren ber om.</p>
+                }
+
+                <button type="submit" class="btn btn-success w-100"
+                        disabled="@(_busy || !RendererInfo.IsInteractive)">
+                    @(_busy ? "Sender …" : "Send bud")
+                </button>
+            </EditForm>
+        }
+
+        @if (_error is not null)
+        {
+            <div class="alert alert-danger mt-3 mb-0" role="alert">@_error</div>
+        }
+        @if (_success is not null)
+        {
+            <div class="alert alert-success mt-3 mb-0" role="status">@_success</div>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public int ListingId { get; set; }
+    [Parameter, EditorRequired] public int AskingPrice { get; set; }
+    [Parameter] public bool IsLoggedIn { get; set; }
+    [Parameter] public int? MyPendingOfferId { get; set; }
+    [Parameter] public int? MyPendingAmount { get; set; }
+    [Parameter] public string LoginUrl { get; set; } = "login";
+
+    private CreateOfferRequest _request = new();
+    private int? _pendingOfferId;
+    private int? _pendingAmount;
+    private bool _busy;
+    private string? _error;
+    private string? _success;
+
+    // Samme regel som i API-et (OfferService)
+    private int MinimumBid => (int)Math.Ceiling(AskingPrice * 0.5);
+
+    // Hurtigvalg: full pris, −10 % og −20 %, avrundet til nærmeste 10 kr
+    private IEnumerable<int> QuickAmounts =>
+        new[] { 1.0, 0.9, 0.8 }
+            .Select(f => (int)(Math.Round(AskingPrice * f / 10) * 10))
+            .Where(a => a >= MinimumBid && a > 0)
+            .Distinct();
+
+    protected override void OnInitialized()
+    {
+        _pendingOfferId = MyPendingOfferId;
+        _pendingAmount = MyPendingAmount;
+    }
+
+    private async Task SubmitAsync()
+    {
+        _busy = true;
+        _error = _success = null;
+
+        var result = await Api.CreateOfferAsync(ListingId, _request.Amount!.Value);
+        if (result.Success)
+        {
+            _pendingOfferId = result.Data!.Id;
+            _pendingAmount = result.Data.Amount;
+            _success = "Budet er sendt! Selgeren kan nå akseptere eller avslå det.";
+            _request = new();
+        }
+        else
+        {
+            _error = result.ErrorMessage;
+        }
+
+        _busy = false;
+    }
+
+    private async Task WithdrawAsync()
+    {
+        _busy = true;
+        _error = _success = null;
+
+        var result = await Api.WithdrawOfferAsync(_pendingOfferId!.Value);
+        if (result.Success)
+        {
+            _pendingOfferId = null;
+            _pendingAmount = null;
+            _success = "Budet er trukket.";
+        }
+        else
+        {
+            _error = result.ErrorMessage;
+        }
+
+        _busy = false;
+    }
+}

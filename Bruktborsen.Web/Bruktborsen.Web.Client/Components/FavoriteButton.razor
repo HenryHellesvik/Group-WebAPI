@@ -1,0 +1,52 @@
+﻿@* Interaktiv øy: lagre/fjerne favoritt. Startverdien kommer fra siden, så ingen ny henting. *@
+@inject IBruktborsenApi Api
+
+@if (!IsLoggedIn)
+{
+    <a class="btn btn-outline-secondary" href="@LoginUrl">♡ Lagre som favoritt</a>
+}
+else
+{
+    <button type="button"
+            class="btn @(_isFavorite ? "btn-danger" : "btn-outline-secondary")"
+            aria-pressed="@(_isFavorite ? "true" : "false")"
+            disabled="@(_busy || !RendererInfo.IsInteractive)"
+            @onclick="ToggleAsync">
+        @(_isFavorite ? "♥ Lagret som favoritt" : "♡ Lagre som favoritt")
+    </button>
+
+    @if (_error is not null)
+    {
+        <div class="small text-danger mt-1" role="alert">@_error</div>
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public int ListingId { get; set; }
+    [Parameter] public bool IsFavorite { get; set; }
+    [Parameter] public bool IsLoggedIn { get; set; }
+    [Parameter] public string LoginUrl { get; set; } = "login";
+
+    private bool _isFavorite;
+    private bool _busy;
+    private string? _error;
+
+    protected override void OnInitialized() => _isFavorite = IsFavorite;
+
+    private async Task ToggleAsync()
+    {
+        _busy = true;
+        _error = null;
+
+        var result = _isFavorite
+            ? await Api.RemoveFavoriteAsync(ListingId)
+            : await Api.AddFavoriteAsync(ListingId);
+
+        if (result.Success)
+            _isFavorite = !_isFavorite;
+        else
+            _error = result.ErrorMessage;
+
+        _busy = false;
+    }
+}

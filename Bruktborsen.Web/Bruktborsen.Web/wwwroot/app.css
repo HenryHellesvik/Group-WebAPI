@@ -115,3 +115,52 @@ body {
     overflow: hidden;
     min-height: 2.4em;
 }
+
+/* Annonsedetaljer */
+.detail-image {
+    display: block;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    background: #ecece8;
+}
+
+.detail-image--empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #888;
+}
+
+.text-prewrap {
+    white-space: pre-line;
+}
+
+/* Skala i prisvurderingen */
+.price-scale {
+    display: flex;
+    gap: 4px;
+}
+
+.price-scale span {
+    flex: 1;
+    padding: .3rem 0;
+    border-radius: .375rem;
+    background: #ecece8;
+    color: #777;
+    font-size: .75rem;
+    font-weight: 600;
+    text-align: center;
+}
+
+/* Mine sider */
+.my-thumb {
+    width: 96px;
+    height: 72px;
+    flex-shrink: 0;
+    object-fit: cover;
+}
+
+.min-w-0 {
+    min-width: 0;
+}

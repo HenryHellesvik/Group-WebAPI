@@ -1,0 +1,245 @@
+﻿@page "/annonser/{Id:int}"
+@attribute [StreamRendering]
+@using System.Security.Claims
+@inject IBruktborsenApi Api
+
+@if (_listingResult is null)
+{
+    <div class="d-flex align-items-center gap-2 text-muted py-5">
+        <div class="spinner-border spinner-border-sm" role="status"></div>
+        Henter annonsen …
+    </div>
+}
+else if (_listingResult.IsNotFound)
+{
+    <PageTitle>Fant ikke annonsen – Bruktbørsen</PageTitle>
+    <div class="text-center py-5 border rounded-3 bg-white">
+        <h1 class="h4">Annonsen finnes ikke</h1>
+        <p class="text-muted">Den kan være slettet, eller lenken kan være feil.</p>
+        <a class="btn btn-success" href="annonser">Se alle annonser</a>
+    </div>
+}
+else if (!_listingResult.Success)
+{
+    <div class="alert alert-danger" role="alert">@_listingResult.ErrorMessage</div>
+}
+else
+{
+    <PageTitle>@_listing!.Title – Bruktbørsen</PageTitle>
+
+    <nav aria-label="Brødsmuler" class="mb-3">
+        <ol class="breadcrumb small mb-0">
+            <li class="breadcrumb-item"><a href="annonser">Annonser</a></li>
+            <li class="breadcrumb-item"><a href="annonser?categoryId=@_listing.CategoryId">@_listing.CategoryName</a></li>
+            <li class="breadcrumb-item active" aria-current="page">@_listing.Title</li>
+        </ol>
+    </nav>
+
+    @* ---------- Tittel, pris og favoritt ---------- *@
+    <header class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+        <div>
+            <h1 class="h2 mb-1">@_listing.Title</h1>
+            <div class="display-6 fw-bold">@Display.Price(_listing.Price)</div>
+            <div class="d-flex flex-wrap gap-1 mt-2">
+                <span class="badge text-bg-light border fw-normal">@Display.Label(_listing.Condition)</span>
+                <span class="badge text-bg-light border fw-normal">@_listing.CategoryName</span>
+                @if (_listing.Status != ListingStatus.Active)
+                {
+                    <span class="badge text-bg-secondary">@Display.Label(_listing.Status)</span>
+                }
+            </div>
+        </div>
+
+        @if (!_isOwner && _listing.Status == ListingStatus.Active)
+        {
+            <FavoriteButton @rendermode="InteractiveServer"
+                            ListingId="_listing.Id"
+                            IsFavorite="_isFavorite"
+                            IsLoggedIn="_isLoggedIn"
+                            LoginUrl="@LoginUrl" />
+        }
+    </header>
+
+    @if (_listing.Status == ListingStatus.Sold)
+    {
+        <div class="alert alert-secondary">
+            Denne annonsen er solgt
+            @if (_listing.SoldDate is { } soldDate)
+            {
+                <text> @Display.Date(soldDate)</text>
+            }
+            @if (_listing.SoldPrice is { } soldPrice)
+            {
+                <text> for <strong>@Display.Price(soldPrice)</strong></text>
+            }.
+        </div>
+    }
+    else if (_listing.Status == ListingStatus.Removed)
+    {
+        <div class="alert alert-secondary">Denne annonsen er fjernet av selgeren.</div>
+    }
+
+    @* ---------- Bilde | prisvurdering og bud ---------- *@
+    <div class="row g-4 mb-4">
+        <div class="col-lg-7">
+            @if (!string.IsNullOrWhiteSpace(_listing.ImageUrl))
+            {
+                <img src="@_listing.ImageUrl" alt="@_listing.Title" class="detail-image rounded-3" />
+            }
+            else
+            {
+                <div class="detail-image detail-image--empty rounded-3">Ingen bilde</div>
+            }
+        </div>
+
+        <div class="col-lg-5">
+            <PriceAssessmentBox Assessment="listing.PriceAssessment"
+                                Price="listing.Price"
+                                Condition="listing.Condition"
+                                CategoryName="@_listing.CategoryName"
+                                IsLoggedIn="isLoggedIn"
+                                SuggestedPrice="suggestion?.SuggestedPrice"
+                                CategoryMedian="stats?.MedianSoldPrice"
+                                CategorySoldCount="stats?.SoldCount ?? 0" />
+
+            @if (_isOwner)
+            {
+                <div class="card shadow-sm">
+                    <div class="card-body">
+                        <h2 class="h5">Dette er din annonse</h2>
+                        <p class="text-muted mb-3">
+                            @(_listing.OfferCount == 1 ? "1 bud" : $"{_listing.OfferCount} bud") totalt.
+                        </p>
+                        <div class="d-flex flex-wrap gap-2">
+                            <a class="btn btn-success" href="mine-sider">Se bud og administrer</a>
+                            @if (_listing.Status == ListingStatus.Active)
+                            {
+                                <a class="btn btn-outline-secondary" href="annonser/@_listing.Id/rediger">Endre annonse</a>
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
+            else if (_listing.Status == ListingStatus.Active)
+            {
+                <BidPanel @rendermode="InteractiveServer"
+                          ListingId="_listing.Id"
+                          AskingPrice="_listing.Price"
+                          IsLoggedIn="_isLoggedIn"
+                          MyPendingOfferId="_myPendingOffer?.Id"
+                          MyPendingAmount="_myPendingOffer?.Amount"
+                          LoginUrl="@LoginUrl" />
+            }
+        </div>
+    </div>
+
+    @* ---------- Beskrivelse, historikk | detaljer ---------- *@
+    <div class="row g-4">
+        <div class="col-lg-7">
+            <section class="mb-4">
+                <h2 class="h5">Beskrivelse</h2>
+                <p class="text-prewrap">
+                    @(string.IsNullOrWhiteSpace(_listing.Description) ? "Selgeren har ikke skrevet noen beskrivelse." : _listing.Description)
+                </p>
+            </section>
+
+            @if (_history is { Changes.Count: > 0 })
+            {
+                <section>
+                    <h2 class="h5">Prishistorikk</h2>
+                    <p>
+                        Prisen er endret @(_history.Changes.Count == 1 ? "én gang" : $"{_history.Changes.Count} ganger"):
+                        fra <strong>@Display.Price(_history.OriginalPrice)</strong>
+                        til <strong>@Display.Price(_history.CurrentPrice)</strong>
+                        @if (_history.OriginalPrice > 0 && _history.CurrentPrice != _history.OriginalPrice)
+                        {
+                            var change = (int)Math.Round((_history.CurrentPrice - _history.OriginalPrice) * 100.0 / _history.OriginalPrice);
+                            <span class="badge @(change < 0 ? "text-bg-success" : "text-bg-warning")">
+                                @(change > 0 ? "+" : "−")@Math.Abs(change) %
+                            </span>
+                        }
+                    </p>
+                    <table class="table table-sm small">
+                        <thead>
+                        <tr><th>Dato</th><th class="text-end">Fra</th><th class="text-end">Til</th></tr>
+                        </thead>
+                        <tbody>
+                        @foreach (var c in _history.Changes.OrderByDescending(c => c.ChangedDate))
+                        {
+                            <tr>
+                                <td>@Display.Date(c.ChangedDate)</td>
+                                <td class="text-end">@Display.Price(c.OldPrice)</td>
+                                <td class="text-end">@Display.Price(c.NewPrice)</td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </section>
+            }
+        </div>
+
+        <div class="col-lg-5">
+            <section class="card card-body">
+                <h2 class="h6">Om annonsen</h2>
+                <dl class="row small mb-0">
+                    <dt class="col-5 fw-normal text-muted">Selger</dt>
+                    <dd class="col-7">@(string.IsNullOrWhiteSpace(_listing.SellerName) ? "Ukjent" : _listing.SellerName)</dd>
+                    <dt class="col-5 fw-normal text-muted">Lagt ut</dt>
+                    <dd class="col-7">@Display.Date(_listing.CreatedDate)</dd>
+                    <dt class="col-5 fw-normal text-muted">Tilstand</dt>
+                    <dd class="col-7">@Display.Label(_listing.Condition)</dd>
+                    <dt class="col-5 fw-normal text-muted">Kategori</dt>
+                    <dd class="col-7">@_listing.CategoryName</dd>
+                    <dt class="col-5 fw-normal text-muted">Antall bud</dt>
+                    <dd class="col-7 mb-0">@_listing.OfferCount</dd>
+                </dl>
+            </section>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    private ApiResult<ListingDetailsDto>? _listingResult;
+    private ListingDetailsDto? _listing;
+    private PriceHistoryDto? _history;
+    private CategoryStatsDto? _stats;
+    private PriceSuggestionDto? _suggestion;
+    private OfferDto? _myPendingOffer;
+    private bool _isLoggedIn;
+    private bool _isOwner;
+    private bool _isFavorite;
+
+    private string LoginUrl => $"login?returnUrl={Uri.EscapeDataString($"/annonser/{Id}")}";
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = (await AuthState).User;
+        _isLoggedIn = user.Identity?.IsAuthenticated == true;
+        var userId = user.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+        _listingResult = await Api.GetListingAsync(Id);
+        if (!_listingResult.Success) return;
+
+        _listing = _listingResult.Data!;
+        _isOwner = userId is not null && userId == _listing.SellerId;
+        
+        var historyTask = Api.GetPriceHistoryAsync(Id);
+        var statsTask = Api.GetCategoryStatsAsync(_listing.CategoryId);
+        var suggestionTask = _isLoggedIn ? Api.GetPriceSuggestionAsync(_listing.CategoryId, _listing.Condition) : null;
+        var favoritesTask = _isLoggedIn && !_isOwner ? Api.GetFavoritesAsync() : null;
+        var offersTask = _isLoggedIn && !_isOwner ? Api.GetMyOffersAsync() : null;
+
+        await Task.WhenAll(new Task?[] { historyTask, statsTask, suggestionTask, favoritesTask, offersTask }.OfType<Task>());
+
+        _history = historyTask.Result.Data;
+        _stats = statsTask.Result.Data;
+        _suggestion = suggestionTask?.Result.Data;
+        _isFavorite = favoritesTask?.Result.Data?.Any(f => f.ListingId == Id) == true;
+        _myPendingOffer = offersTask?.Result.Data?
+            .FirstOrDefault(o => o.ListingId == Id && o.Status == OfferStatus.Pending);
+    }
+}

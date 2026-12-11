@@ -1,0 +1,96 @@
+﻿@* Forklarer prisvurderingen fra API-et med tall, ikke bare "Lav/Normal/Høy". *@
+
+<div class="card shadow-sm mb-3">
+    <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <h2 class="h6 mb-0">Prisvurdering</h2>
+            <span class="badge text-bg-@Css">@Title</span>
+        </div>
+
+        @if (Assessment != PriceAssessment.Unknown)
+        {
+            <div class="price-scale mb-3" aria-hidden="true">
+                <span class="@(Assessment == PriceAssessment.Low ? "text-bg-success" : "")">Lav</span>
+                <span class="@(Assessment == PriceAssessment.Normal ? "text-bg-primary" : "")">Normal</span>
+                <span class="@(Assessment == PriceAssessment.High ? "text-bg-warning" : "")">Høy</span>
+            </div>
+        }
+
+        <p class="mb-2">@Explanation</p>
+
+        @if (ComparisonText is not null)
+        {
+            <p class="small text-muted mb-0">@ComparisonText</p>
+        }
+
+        @if (!IsLoggedIn && Assessment != PriceAssessment.Unknown)
+        {
+            <p class="small text-muted mt-2 mb-0">Logg inn for å se hva varer i samme tilstand selges for.</p>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public PriceAssessment Assessment { get; set; }
+    [Parameter, EditorRequired] public int Price { get; set; }
+    [Parameter, EditorRequired] public Condition Condition { get; set; }
+    [Parameter] public string CategoryName { get; set; } = "kategorien";
+    [Parameter] public bool IsLoggedIn { get; set; }
+
+    // Prisforslag for samme kategori og tilstand (bare for innloggede)
+    [Parameter] public int? SuggestedPrice { get; set; }
+
+    // Reserve for uinnloggede: median salgspris i kategorien
+    [Parameter] public double? CategoryMedian { get; set; }
+    [Parameter] public int CategorySoldCount { get; set; }
+
+    private string Css => Assessment switch
+    {
+        PriceAssessment.Low => "success",
+        PriceAssessment.Normal => "primary",
+        PriceAssessment.High => "warning",
+        _ => "secondary"
+    };
+
+    private string Title => Assessment switch
+    {
+        PriceAssessment.Low => "Lav pris",
+        PriceAssessment.Normal => "Normal pris",
+        PriceAssessment.High => "Høy pris",
+        _ => "For lite data"
+    };
+
+    private string Explanation => Assessment switch
+    {
+        PriceAssessment.Low =>
+            "Prisen er lav sammenlignet med lignende salg. Det kan være en god handel, men les beskrivelsen nøye.",
+        PriceAssessment.Normal =>
+            "Prisen er i tråd med hva lignende ting har solgt for.",
+        PriceAssessment.High =>
+            "Prisen er høy sammenlignet med lignende salg. Et lavere bud kan være rimelig.",
+        _ =>
+            $"Det er for få salg i {CategoryName} til å vurdere prisen ennå. Vi trenger minst 5 solgte annonser."
+    };
+
+    private string? ComparisonText
+    {
+        get
+        {
+            if (SuggestedPrice is int suggested && suggested > 0)
+            {
+                var diff = (Price - suggested) * 100.0 / suggested;
+                var percent = (int)Math.Round(Math.Abs(diff));
+                var start = $"Lignende varer i tilstanden «{Display.Label(Condition)}» selges typisk for rundt {Display.Price(suggested)}.";
+
+                return percent < 5
+                    ? $"{start} Denne prisen er omtrent den samme."
+                    : $"{start} Denne er {percent} % {(diff > 0 ? "dyrere" : "billigere")}.";
+            }
+
+            if (CategoryMedian is double median && CategorySoldCount > 0)
+                return $"Median salgspris i {CategoryName} er {Display.Price(median)} (alle tilstander, {CategorySoldCount} salg).";
+
+            return null;
+        }
+    }
+}

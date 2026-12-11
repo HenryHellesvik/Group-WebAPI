@@ -1,0 +1,482 @@
+﻿@page "/mine-sider"
+@page "/mine-sider/{Tab}"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@inject IBruktborsenApi Api
+
+<PageTitle>Mine sider – Bruktbørsen</PageTitle>
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h3 mb-0">Mine sider</h1>
+    <a class="btn btn-success" href="annonser/ny">+ Legg ut annonse</a>
+</div>
+
+@* ---------- Faner ---------- *@
+<ul class="nav nav-tabs mb-4" role="tablist">
+    <li class="nav-item" role="presentation">
+        <button type="button" role="tab" class="nav-link @(_activeTab == "annonser" ? "active" : "")"
+                aria-selected="@(_activeTab == "annonser" ? "true" : "false")" @onclick="@(() => _activeTab = "annonser")">
+            Mine annonser
+            @if (PendingReceivedCount > 0)
+            {
+                <span class="badge rounded-pill text-bg-warning ms-1" title="Bud som venter på svar">@PendingReceivedCount</span>
+            }
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button type="button" role="tab" class="nav-link @(_activeTab == "bud" ? "active" : "")"
+                aria-selected="@(_activeTab == "bud" ? "true" : "false")" @onclick="@(() => _activeTab = "bud")">
+            Mine bud
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button type="button" role="tab" class="nav-link @(_activeTab == "favoritter" ? "active" : "")"
+                aria-selected="@(_activeTab == "favoritter" ? "true" : "false")" @onclick="@(() => _activeTab = "favoritter")">
+            Favoritter
+            @if (Data is { Favorites.Count: > 0 })
+            {
+                <span class="badge rounded-pill text-bg-light border ms-1">@Data.Favorites.Count</span>
+            }
+        </button>
+    </li>
+</ul>
+
+@* ---------- Tilbakemelding etter handlinger ---------- *@
+@if (_message is not null)
+{
+    <div class="alert alert-@(_messageIsError ? "danger" : "success") d-flex justify-content-between align-items-start gap-2"
+         role="@(_messageIsError ? "alert" : "status")">
+        <span>@_message</span>
+        <button type="button" class="btn-close" aria-label="Lukk" @onclick="() => _message = null"></button>
+    </div>
+}
+
+@if (Data is null)
+{
+    <div class="d-flex align-items-center gap-2 text-muted py-5">
+        <div class="spinner-border spinner-border-sm" role="status"></div>
+        Henter dine data …
+    </div>
+}
+else
+{
+    @if (Data.Error is not null)
+    {
+        <div class="alert alert-warning">@Data.Error</div>
+    }
+
+    @switch (_activeTab)
+    {
+        case "annonser":
+            @* ---------- MINE ANNONSER ---------- *@
+            @if (Data.Listings.Count == 0)
+            {
+                <div class="text-center py-5 border rounded-3 bg-white">
+                    <h2 class="h5">Du har ingen annonser ennå</h2>
+                    <p class="text-muted">Legg ut noe du ikke trenger lenger, så foreslår vi en pris.</p>
+                    <a class="btn btn-success" href="annonser/ny">Legg ut annonse</a>
+                </div>
+            }
+            else
+            {
+                @foreach (var listing in VisibleListings)
+                {
+                    var offers = OffersFor(listing.Id);
+
+                    <article class="card shadow-sm mb-3">
+                        <div class="card-body">
+                            <div class="d-flex gap-3">
+                                @if (!string.IsNullOrWhiteSpace(listing.ImageUrl))
+                                {
+                                    <img src="@listing.ImageUrl" alt="" class="my-thumb rounded" />
+                                }
+                                else
+                                {
+                                    <div class="my-thumb rounded bg-light"></div>
+                                }
+
+                                <div class="flex-grow-1 min-w-0">
+                                    <div class="d-flex flex-wrap justify-content-between gap-2">
+                                        <a href="annonser/@listing.Id" class="fw-semibold text-break">@listing.Title</a>
+                                        <span class="badge @ListingStatusClass(listing.Status)">@Display.Label(listing.Status)</span>
+                                    </div>
+                                    <div class="fw-bold">@Display.Price(listing.Price)</div>
+                                    <div class="small text-muted">@listing.CategoryName · lagt ut @Display.Date(listing.CreatedDate)</div>
+                                </div>
+                            </div>
+
+                            @if (listing.Status == ListingStatus.Active)
+                            {
+                                <div class="d-flex flex-wrap gap-2 mt-3">
+                                    <a class="btn btn-sm btn-outline-secondary" href="annonser/@listing.Id/rediger">Endre</a>
+                                    @if (_confirmRemoveListingId == listing.Id)
+                                    {
+                                        <span class="small align-self-center">Fjerne annonsen? Ventende bud blir avslått.</span>
+                                        <button class="btn btn-sm btn-danger" disabled="@Disabled" @onclick="() => RemoveListingAsync(listing)">Ja, fjern</button>
+                                        <button class="btn btn-sm btn-outline-secondary" @onclick="() => _confirmRemoveListingId = null">Avbryt</button>
+                                    }
+                                    else
+                                    {
+                                        <button class="btn btn-sm btn-outline-danger" disabled="@Disabled" @onclick="() => _confirmRemoveListingId = listing.Id">Fjern</button>
+                                    }
+                                </div>
+                            }
+
+                            @* Bud på annonsen *@
+                            @if (offers.Count > 0)
+                            {
+                                <h2 class="h6 mt-4 mb-2">Bud (@offers.Count)</h2>
+                                <ul class="list-group">
+                                    @foreach (var offer in offers)
+                                    {
+                                        <li class="list-group-item">
+                                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                                <div>
+                                                    <strong>@Display.Price(offer.Amount)</strong>
+                                                    <span class="small text-muted">
+                                                        (@PercentOf(offer.Amount, listing.Price) % av prisen) fra @offer.BuyerName
+                                                    </span>
+                                                    <div class="small text-muted">@Display.TimeAgo(offer.CreatedDate)</div>
+                                                </div>
+
+                                                @if (offer.Status == OfferStatus.Pending && listing.Status == ListingStatus.Active)
+                                                {
+                                                    <div class="d-flex gap-2">
+                                                        <button class="btn btn-sm btn-success" disabled="@Disabled"
+                                                                @onclick="() => _confirmAcceptOfferId = offer.Id">Aksepter</button>
+                                                        <button class="btn btn-sm btn-outline-danger" disabled="@Disabled"
+                                                                @onclick="() => RejectAsync(offer)">Avslå</button>
+                                                    </div>
+                                                }
+                                                else
+                                                {
+                                                    <span class="badge @OfferStatusClass(offer.Status)">@Display.Label(offer.Status)</span>
+                                                }
+                                            </div>
+
+                                            @if (_confirmAcceptOfferId == offer.Id)
+                                            {
+                                                <div class="alert alert-warning mt-2 mb-0 py-2">
+                                                    Selge til @offer.BuyerName for <strong>@Display.Price(offer.Amount)</strong>?
+                                                    Annonsen blir markert som solgt, og andre ventende bud blir avslått.
+                                                    <div class="d-flex gap-2 mt-2">
+                                                        <button class="btn btn-sm btn-success" disabled="@Disabled"
+                                                                @onclick="() => AcceptAsync(offer)">Ja, selg</button>
+                                                        <button class="btn btn-sm btn-outline-secondary"
+                                                                @onclick="() => _confirmAcceptOfferId = null">Avbryt</button>
+                                                    </div>
+                                                </div>
+                                            }
+                                        </li>
+                                    }
+                                </ul>
+                            }
+                            else if (listing.Status == ListingStatus.Active)
+                            {
+                                <p class="small text-muted mt-3 mb-0">Ingen bud ennå.</p>
+                            }
+                        </div>
+                    </article>
+                }
+
+                @if (RemovedCount > 0)
+                {
+                    <button class="btn btn-link px-0" @onclick="() => _showRemoved = !_showRemoved">
+                        @(_showRemoved ? "Skjul fjernede annonser" : $"Vis fjernede annonser ({RemovedCount})")
+                    </button>
+                }
+            }
+            break;
+
+        case "bud":
+            @* ---------- MINE BUD ---------- *@
+            @if (Data.MyOffers.Count == 0)
+            {
+                <div class="text-center py-5 border rounded-3 bg-white">
+                    <h2 class="h5">Du har ikke gitt noen bud ennå</h2>
+                    <p class="text-muted">Finn noe du liker og gi et bud direkte på annonsen.</p>
+                    <a class="btn btn-success" href="annonser">Se annonser</a>
+                </div>
+            }
+            else
+            {
+                <ul class="list-group shadow-sm">
+                    @foreach (var offer in Data.MyOffers
+                                  .OrderBy(o => o.Status != OfferStatus.Pending)
+                                  .ThenByDescending(o => o.CreatedDate))
+                    {
+                        <li class="list-group-item">
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                <div class="min-w-0">
+                                    <a href="annonser/@offer.ListingId" class="fw-semibold text-break">@offer.ListingTitle</a>
+                                    <div class="small text-muted">Bud gitt @Display.TimeAgo(offer.CreatedDate)</div>
+                                </div>
+                                <div class="d-flex align-items-center gap-2">
+                                    <strong>@Display.Price(offer.Amount)</strong>
+                                    <span class="badge @OfferStatusClass(offer.Status)">@Display.Label(offer.Status)</span>
+                                    @if (offer.Status == OfferStatus.Pending)
+                                    {
+                                        <button class="btn btn-sm btn-outline-danger" disabled="@Disabled"
+                                                @onclick="() => WithdrawAsync(offer)">Trekk</button>
+                                    }
+                                </div>
+                            </div>
+                            @if (offer.Status == OfferStatus.Accepted)
+                            {
+                                <div class="small text-success mt-1">Gratulerer! Selgeren har akseptert budet ditt.</div>
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+            break;
+
+        case "favoritter":
+            @* ---------- FAVORITTER ---------- *@
+            @if (Data.Favorites.Count == 0)
+            {
+                <div class="text-center py-5 border rounded-3 bg-white">
+                    <h2 class="h5">Ingen favoritter ennå</h2>
+                    <p class="text-muted">Trykk «Lagre som favoritt» på en annonse for å samle den her.</p>
+                    <a class="btn btn-success" href="annonser">Finn noe du liker</a>
+                </div>
+            }
+            else
+            {
+                <div class="row row-cols-2 row-cols-md-3 row-cols-lg-4 g-3">
+                    @foreach (var favorite in Data.Favorites)
+                    {
+                        <div class="col">
+                            <div class="card h-100 listing-card">
+                                <a href="annonser/@favorite.ListingId" class="text-decoration-none text-reset">
+                                    @if (!string.IsNullOrWhiteSpace(favorite.ImageUrl))
+                                    {
+                                        <img src="@favorite.ImageUrl" alt="" class="card-img-top listing-card__img" loading="lazy" />
+                                    }
+                                    else
+                                    {
+                                        <div class="card-img-top listing-card__img listing-card__noimg">Ingen bilde</div>
+                                    }
+                                    <div class="card-body pb-2">
+                                        <div class="fw-bold">@Display.Price(favorite.Price)</div>
+                                        <div class="listing-card__title">@favorite.ListingTitle</div>
+                                        @if (favorite.Status != ListingStatus.Active)
+                                        {
+                                            <span class="badge text-bg-secondary mt-1">@Display.Label(favorite.Status)</span>
+                                        }
+                                    </div>
+                                </a>
+                                <div class="card-footer bg-transparent border-0 pt-0">
+                                    <button class="btn btn-sm btn-outline-danger w-100" disabled="@Disabled"
+                                            @onclick="() => RemoveFavoriteAsync(favorite)">Fjern</button>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+            break;
+    }
+}
+
+@code {
+    [Parameter] public string? Tab { get; set; }
+
+    // Hentes under prerendering og overføres til den interaktive kretsen,
+    // så API-et bare kalles én gang og siden ikke blinker.
+    [PersistentState] public MyPageData? Data { get; set; }
+
+    private string _activeTab = "annonser";
+    private string? _lastTabParameter;
+    private bool _busy;
+    private bool _showRemoved;
+    private int? _confirmAcceptOfferId;
+    private int? _confirmRemoveListingId;
+    private string? _message;
+    private bool _messageIsError;
+
+    private bool Disabled => _busy || !RendererInfo.IsInteractive;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Data ??= await LoadAsync();
+    }
+
+    protected override void OnParametersSet()
+    {
+        // Bytt fane når man kommer via /mine-sider/bud eller /mine-sider/favoritter
+        if (Tab == _lastTabParameter) return;
+        _lastTabParameter = Tab;
+        _activeTab = Tab switch
+        {
+            "bud" => "bud",
+            "favoritter" => "favoritter",
+            _ => "annonser"
+        };
+    }
+
+    // ---------- Henting ----------
+
+    private async Task<MyPageData> LoadAsync()
+    {
+        var listingsTask = Api.GetMyListingsAsync();
+        var offersTask = Api.GetMyOffersAsync();
+        var favoritesTask = Api.GetFavoritesAsync();
+        await Task.WhenAll(listingsTask, offersTask, favoritesTask);
+
+        var data = new MyPageData();
+        var errors = new List<string>();
+
+        if (listingsTask.Result.Success) data.Listings = listingsTask.Result.Data!;
+        else errors.Add(listingsTask.Result.ErrorMessage!);
+
+        if (offersTask.Result.Success) data.MyOffers = offersTask.Result.Data!;
+        else errors.Add(offersTask.Result.ErrorMessage!);
+
+        if (favoritesTask.Result.Success) data.Favorites = favoritesTask.Result.Data!;
+        else errors.Add(favoritesTask.Result.ErrorMessage!);
+
+        // Bud på egne annonser (ikke fjernede). Hentes samtidig.
+        var withOffers = data.Listings.Where(l => l.Status != ListingStatus.Removed).ToList();
+        var offerResults = await Task.WhenAll(withOffers.Select(l => Api.GetOffersForListingAsync(l.Id)));
+        for (var i = 0; i < withOffers.Count; i++)
+        {
+            if (offerResults[i].Success)
+                data.OffersByListing[withOffers[i].Id] = offerResults[i].Data!;
+        }
+
+        data.Error = errors.Count > 0 ? string.Join(" ", errors.Distinct()) : null;
+        return data;
+    }
+
+    private async Task ReloadAsync() => Data = await LoadAsync();
+
+    // ---------- Handlinger ----------
+
+    private async Task AcceptAsync(OfferDto offer)
+    {
+        _busy = true;
+        var result = await Api.AcceptOfferAsync(offer.Id);
+        _confirmAcceptOfferId = null;
+
+        if (result.Success)
+        {
+            ShowSuccess($"Solgt! Du aksepterte budet på {Display.Price(offer.Amount)} fra {offer.BuyerName}. Andre ventende bud er avslått.");
+            await ReloadAsync();
+        }
+        else ShowError(result.ErrorMessage);
+
+        _busy = false;
+    }
+
+    private async Task RejectAsync(OfferDto offer)
+    {
+        _busy = true;
+        var result = await Api.RejectOfferAsync(offer.Id);
+
+        if (result.Success)
+        {
+            offer.Status = OfferStatus.Rejected;
+            ShowSuccess($"Budet fra {offer.BuyerName} er avslått.");
+        }
+        else ShowError(result.ErrorMessage);
+
+        _busy = false;
+    }
+
+    private async Task RemoveListingAsync(ListingDto listing)
+    {
+        _busy = true;
+        var result = await Api.RemoveListingAsync(listing.Id);
+        _confirmRemoveListingId = null;
+
+        if (result.Success)
+        {
+            ShowSuccess($"«{listing.Title}» er fjernet.");
+            await ReloadAsync();
+        }
+        else ShowError(result.ErrorMessage);
+
+        _busy = false;
+    }
+
+    private async Task WithdrawAsync(OfferDto offer)
+    {
+        _busy = true;
+        var result = await Api.WithdrawOfferAsync(offer.Id);
+
+        if (result.Success)
+        {
+            offer.Status = OfferStatus.Withdrawn;
+            ShowSuccess($"Budet ditt på «{offer.ListingTitle}» er trukket.");
+        }
+        else ShowError(result.ErrorMessage);
+
+        _busy = false;
+    }
+
+    private async Task RemoveFavoriteAsync(FavoriteDto favorite)
+    {
+        _busy = true;
+        var result = await Api.RemoveFavoriteAsync(favorite.ListingId);
+
+        if (result.Success)
+        {
+            Data!.Favorites.Remove(favorite);
+            ShowSuccess($"«{favorite.ListingTitle}» er fjernet fra favorittene.");
+        }
+        else ShowError(result.ErrorMessage);
+
+        _busy = false;
+    }
+
+    private void ShowSuccess(string text) { _message = text; _messageIsError = false; }
+    private void ShowError(string? text) { _message = text ?? "Noe gikk galt."; _messageIsError = true; }
+
+    // ---------- Hjelpere ----------
+
+    private IEnumerable<ListingDto> VisibleListings =>
+        Data!.Listings
+            .Where(l => _showRemoved || l.Status != ListingStatus.Removed)
+            .OrderBy(l => l.Status)                  // Aktive, så solgte, så fjernede
+            .ThenByDescending(l => l.CreatedDate);
+
+    private int RemovedCount => Data?.Listings.Count(l => l.Status == ListingStatus.Removed) ?? 0;
+
+    private int PendingReceivedCount =>
+        Data?.OffersByListing.Values.SelectMany(o => o).Count(o => o.Status == OfferStatus.Pending) ?? 0;
+
+    // Ventende bud først, deretter høyeste beløp
+    private List<OfferDto> OffersFor(int listingId) =>
+        Data!.OffersByListing.TryGetValue(listingId, out var offers)
+            ? offers.OrderBy(o => o.Status != OfferStatus.Pending).ThenByDescending(o => o.Amount).ToList()
+            : [];
+
+    private static int PercentOf(int amount, int price) =>
+        price > 0 ? (int)Math.Round(amount * 100.0 / price) : 0;
+
+    private static string ListingStatusClass(ListingStatus status) => status switch
+    {
+        ListingStatus.Active => "text-bg-success",
+        ListingStatus.Sold => "text-bg-primary",
+        _ => "text-bg-secondary"
+    };
+
+    private static string OfferStatusClass(OfferStatus status) => status switch
+    {
+        OfferStatus.Pending => "text-bg-warning",
+        OfferStatus.Accepted => "text-bg-success",
+        OfferStatus.Rejected => "text-bg-danger",
+        _ => "text-bg-secondary"
+    };
+
+    // Alt som persisteres fra prerendering til den interaktive kretsen
+    public class MyPageData
+    {
+        public List<ListingDto> Listings { get; set; } = [];
+        public Dictionary<int, List<OfferDto>> OffersByListing { get; set; } = new();
+        public List<OfferDto> MyOffers { get; set; } = [];
+        public List<FavoriteDto> Favorites { get; set; } = [];
+        public string? Error { get; set; }
+    }
+}
