@@ -1,0 +1,300 @@
+﻿@page "/statistikk"
+@rendermode InteractiveWebAssembly
+@using System.Globalization
+@inject IBruktborsenApi Api
+
+<PageTitle>Markedsstatistikk – Bruktbørsen</PageTitle>
+
+<h1 class="h3 mb-1">Markedsstatistikk</h1>
+<p class="text-muted mb-4">
+    Hva selges, hvor fort og til hvilken pris? Tallene er basert på alle annonser på Bruktbørsen.
+</p>
+
+@if (State is null)
+{
+    <div class="d-flex align-items-center gap-2 text-muted py-5">
+        <div class="spinner-border spinner-border-sm" role="status"></div>
+        Henter statistikk …
+    </div>
+}
+else if (State.Error is not null)
+{
+    <div class="alert alert-danger" role="alert">@State.Error</div>
+}
+else if (State.Categories.Count == 0)
+{
+    <div class="text-center py-5 border rounded-3 bg-white text-muted">Det finnes ingen statistikk ennå.</div>
+}
+else
+{
+    @* ---------- Nøkkeltall ---------- *@
+    <div class="row row-cols-2 row-cols-md-4 g-3 mb-4">
+        <div class="col">
+            <div class="card h-100 shadow-sm"><div class="card-body">
+                <div class="small text-muted">Aktive annonser</div>
+                <div class="fs-3 fw-bold">@TotalActive</div>
+            </div></div>
+        </div>
+        <div class="col">
+            <div class="card h-100 shadow-sm"><div class="card-body">
+                <div class="small text-muted">Solgte varer</div>
+                <div class="fs-3 fw-bold">@TotalSold</div>
+            </div></div>
+        </div>
+        <div class="col">
+            <div class="card h-100 shadow-sm"><div class="card-body">
+                <div class="small text-muted">Andel som blir solgt</div>
+                <div class="fs-3 fw-bold">@Display.Percent(OverallSellThrough)</div>
+            </div></div>
+        </div>
+        <div class="col">
+            <div class="card h-100 shadow-sm"><div class="card-body">
+                <div class="small text-muted">Snittlig salgstid</div>
+                <div class="fs-3 fw-bold">@Days(OverallDaysToSell)</div>
+            </div></div>
+        </div>
+    </div>
+
+    @if (!RendererInfo.IsInteractive)
+    {
+        <p class="small text-muted">Laster interaktive grafer …</p>
+    }
+
+    <div class="row g-4">
+        @* ---------- Sammenligning av kategorier ---------- *@
+        <div class="col-lg-7">
+            <section class="card shadow-sm h-100">
+                <div class="card-body">
+                    <h2 class="h5">Sammenlign kategorier</h2>
+
+                    <div class="d-flex flex-wrap gap-1 mb-2" role="group" aria-label="Velg hva som vises">
+                        @foreach (var metric in Metrics)
+                        {
+                            <button type="button"
+                                    class="btn btn-sm @(metric == _current ? "btn-success" : "btn-outline-secondary")"
+                                    aria-pressed="@(metric == _current ? "true" : "false")"
+                                    disabled="@(!RendererInfo.IsInteractive)"
+                                    @onclick="() => _current = metric">
+                                @metric.Label
+                            </button>
+                        }
+                    </div>
+                    <p class="small text-muted">@_current.Description</p>
+
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" id="only-sales" @bind="_onlyWithSales"
+                               disabled="@(!RendererInfo.IsInteractive)" />
+                        <label class="form-check-label small" for="only-sales">Skjul kategorier uten salg</label>
+                    </div>
+
+                    <div class="stat-list">
+                        @foreach (var row in Rows)
+                        {
+                            var value = _current.Value(row);
+                            <button type="button"
+                                    class="stat-row @(row.CategoryId == _selectedId ? "active" : "")"
+                                    disabled="@(!RendererInfo.IsInteractive)"
+                                    @onclick="() => _selectedId = row.CategoryId">
+                                <span class="stat-row__label">@row.CategoryName</span>
+                                <span class="stat-row__bar">
+                                    <span class="stat-row__fill" style="width: @Css(BarWidth(value))%"></span>
+                                </span>
+                                <span class="stat-row__value">@(value is null ? "–" : _current.Format(value))</span>
+                            </button>
+                        }
+                    </div>
+                    <p class="small text-muted mt-2 mb-0">Klikk på en kategori for å se detaljer.</p>
+                </div>
+            </section>
+        </div>
+
+        @* ---------- Detaljer for valgt kategori ---------- *@
+        <div class="col-lg-5">
+            @if (Selected is { } s)
+            {
+                var total = s.ActiveCount + s.SoldCount + s.RemovedCount;
+
+                <section class="card shadow-sm h-100">
+                    <div class="card-body">
+                        <h2 class="h5">@s.CategoryName</h2>
+
+                        @if (total > 0)
+                        {
+                            <div class="stacked-bar mb-1" aria-hidden="true">
+                                <span class="bg-success" style="width: @Css(s.SoldCount * 100.0 / total)%"></span>
+                                <span class="bg-primary" style="width: @Css(s.ActiveCount * 100.0 / total)%"></span>
+                                <span class="bg-secondary" style="width: @Css(s.RemovedCount * 100.0 / total)%"></span>
+                            </div>
+                            <div class="d-flex flex-wrap gap-3 small mb-3">
+                                <span><span class="legend-dot bg-success"></span> Solgt (@s.SoldCount)</span>
+                                <span><span class="legend-dot bg-primary"></span> Til salgs (@s.ActiveCount)</span>
+                                <span><span class="legend-dot bg-secondary"></span> Fjernet (@s.RemovedCount)</span>
+                            </div>
+                        }
+
+                        <dl class="row small mb-3">
+                            <dt class="col-7 fw-normal text-muted">Median salgspris</dt>
+                            <dd class="col-5 text-end fw-semibold">@Display.Price(s.MedianSoldPrice)</dd>
+                            <dt class="col-7 fw-normal text-muted">Gjennomsnittlig salgspris</dt>
+                            <dd class="col-5 text-end">@Display.Price(s.AverageSoldPrice)</dd>
+                            <dt class="col-7 fw-normal text-muted">Andel solgt</dt>
+                            <dd class="col-5 text-end">@Display.Percent(s.SellThroughPercent)</dd>
+                            <dt class="col-7 fw-normal text-muted">Salgstid</dt>
+                            <dd class="col-5 text-end">@Days(s.AverageDaysToSell)</dd>
+                            <dt class="col-7 fw-normal text-muted">Prisavslag fra utropspris</dt>
+                            <dd class="col-5 text-end mb-0">@Display.Percent(s.AverageDiscountPercent)</dd>
+                        </dl>
+
+                        <h3 class="h6">Hva betyr dette?</h3>
+                        <ul class="small ps-3">
+                            @foreach (var insight in Insights(s))
+                            {
+                                <li class="mb-1">@insight</li>
+                            }
+                        </ul>
+
+                        <a class="btn btn-sm btn-outline-success" href="annonser?categoryId=@s.CategoryId">
+                            Se annonser i @s.CategoryName
+                        </a>
+                    </div>
+                </section>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    // Én henting under prerendering. Resten skjer i nettleseren.
+    [PersistentState] public DashboardData? State { get; set; }
+
+    private Metric _current = Metrics[0];
+    private int? _selectedId;
+    private bool _onlyWithSales = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (State is null)
+        {
+            var result = await Api.GetMarketOverviewAsync();
+            State = result.Success
+                ? new DashboardData { Categories = result.Data! }
+                : new DashboardData { Error = result.ErrorMessage };
+        }
+
+        // Start med kategorien som har flest salg
+        _selectedId ??= State.Categories.OrderByDescending(c => c.SoldCount).FirstOrDefault()?.CategoryId;
+    }
+
+    // ---------- Metrikker ----------
+
+    private sealed record Metric(string Label, string Description,
+        Func<CategoryStatsDto, double?> Value, Func<double?, string> Format);
+
+    private static readonly Metric[] Metrics =
+    [
+        new("Median salgspris",
+            "Den midterste salgsprisen for solgte varer. Lite påvirket av enkeltsalg som er svært dyre eller billige.",
+            s => s.MedianSoldPrice, v => Display.Price(v)),
+        new("Andel solgt",
+            "Hvor stor andel av annonsene som har endt med salg. Høy andel betyr stor etterspørsel.",
+            s => s.SellThroughPercent, v => Display.Percent(v)),
+        new("Salgstid",
+            "Gjennomsnittlig antall dager fra annonsen ble lagt ut til den ble solgt. Kortere er bedre for selger.",
+            s => s.AverageDaysToSell, v => Days(v)),
+        new("Prisavslag",
+            "Hvor mye selgerne i snitt gikk ned fra opprinnelig pris til salgspris.",
+            s => s.AverageDiscountPercent, v => Display.Percent(v))
+    ];
+
+    // Sortert synkende, kategorier uten verdi sist
+    private IEnumerable<CategoryStatsDto> Rows =>
+        State!.Categories
+            .Where(c => !_onlyWithSales || c.SoldCount > 0)
+            .OrderByDescending(c => _current.Value(c).HasValue)
+            .ThenByDescending(c => _current.Value(c) ?? 0);
+
+    private double BarWidth(double? value)
+    {
+        var max = State!.Categories.Max(c => _current.Value(c) ?? 0);
+        return value is null || max <= 0 ? 0 : Math.Max(2, value.Value / max * 100);
+    }
+
+    private CategoryStatsDto? Selected => State?.Categories.FirstOrDefault(c => c.CategoryId == _selectedId);
+
+    // ---------- Totaler ----------
+
+    private int TotalActive => State!.Categories.Sum(c => c.ActiveCount);
+    private int TotalSold => State!.Categories.Sum(c => c.SoldCount);
+
+    private double? OverallSellThrough
+    {
+        get
+        {
+            var all = State!.Categories.Sum(c => c.ActiveCount + c.SoldCount + c.RemovedCount);
+            return all > 0 ? TotalSold * 100.0 / all : null;
+        }
+    }
+
+    // Vektet etter antall salg, så små kategorier ikke teller like mye som store
+    private double? OverallDaysToSell
+    {
+        get
+        {
+            var withDays = State!.Categories.Where(c => c.AverageDaysToSell.HasValue && c.SoldCount > 0).ToList();
+            var sold = withDays.Sum(c => c.SoldCount);
+            return sold > 0 ? withDays.Sum(c => c.AverageDaysToSell!.Value * c.SoldCount) / sold : null;
+        }
+    }
+
+    // ---------- Tolkning: tall gjort om til råd ----------
+
+    private IEnumerable<string> Insights(CategoryStatsDto s)
+    {
+        if (s.SoldCount == 0)
+        {
+            yield return $"Ingen varer er solgt i {s.CategoryName} ennå, så vi kan ikke si noe om priser og salgstid.";
+            yield break;
+        }
+
+        if (s.SellThroughPercent is double st && OverallSellThrough is double avgSt)
+        {
+            yield return st >= avgSt
+                ? $"{Display.Percent(st)} av annonsene blir solgt. Det er høyere enn snittet på {Display.Percent(avgSt)}, så etterspørselen er god."
+                : $"{Display.Percent(st)} av annonsene blir solgt. Det er lavere enn snittet på {Display.Percent(avgSt)}, så en riktig pris er ekstra viktig.";
+        }
+
+        if (s.AverageDaysToSell is double days && OverallDaysToSell is double avgDays)
+        {
+            yield return days <= avgDays
+                ? $"Varer selges raskere enn snittet: {Days(days)} mot {Days(avgDays)}."
+                : $"Det tar lengre tid enn snittet å selge: {Days(days)} mot {Days(avgDays)}.";
+        }
+
+        if (s.AverageDiscountPercent is double discount)
+        {
+            yield return discount > 10
+                ? $"Selgerne går i snitt ned {Display.Percent(discount)}. Regn med at kjøpere vil prute."
+                : $"Prisavslaget er lite ({Display.Percent(discount)}), så kjøperne betaler stort sett prisen som står.";
+        }
+
+        if (s is { MedianSoldPrice: > 0, StandardDeviationSoldPrice: double sd } && sd / s.MedianSoldPrice!.Value > 0.6)
+            yield return "Prisene varierer mye i denne kategorien. Tilstand og merke betyr mye, så bruk prisforslaget når du legger ut.";
+
+        if (s.SoldCount < 5)
+            yield return $"Merk: tallene bygger på bare {s.SoldCount} salg og er derfor usikre.";
+    }
+
+    // ---------- Formatering ----------
+
+    private static string Days(double? days) =>
+        days is null ? "–" : $"{(int)Math.Round(days.Value)} dager";
+
+    // CSS krever punktum som desimaltegn uansett språk i nettleseren
+    private static string Css(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+
+    public class DashboardData
+    {
+        public List<CategoryStatsDto> Categories { get; set; } = [];
+        public string? Error { get; set; }
+    }
+}

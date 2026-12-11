@@ -1,0 +1,211 @@
+﻿@page "/admin/kategorier"
+@attribute [Authorize(Roles = "Admin")]
+@rendermode InteractiveServer
+@inject IBruktborsenApi Api
+
+<PageTitle>Administrer kategorier – Bruktbørsen</PageTitle>
+
+<div class="mx-auto" style="max-width: 760px">
+    <h1 class="h3 mb-1">Administrer kategorier</h1>
+    <p class="text-muted mb-4">
+        Legg til, gi nytt navn eller slett kategorier. En kategori som brukes av annonser, kan ikke slettes.
+    </p>
+
+    @if (_message is not null)
+    {
+        <div class="alert alert-@(_messageIsError ? "danger" : "success") d-flex justify-content-between gap-2"
+             role="@(_messageIsError ? "alert" : "status")">
+            <span>@_message</span>
+            <button type="button" class="btn-close" aria-label="Lukk" @onclick="() => _message = null"></button>
+        </div>
+    }
+
+    @if (State is null)
+    {
+        <div class="d-flex align-items-center gap-2 text-muted py-5">
+            <div class="spinner-border spinner-border-sm" role="status"></div>
+            Henter kategorier …
+        </div>
+    }
+    else if (State.Error is not null)
+    {
+        <div class="alert alert-danger">@State.Error</div>
+    }
+    else
+    {
+        @* ---------- Ny kategori ---------- *@
+        <EditForm Model="_newCategory" OnValidSubmit="CreateAsync" class="card card-body shadow-sm mb-4">
+            <DataAnnotationsValidator />
+            <label class="form-label fw-semibold" for="new-name">Ny kategori</label>
+            <div class="d-flex gap-2">
+                <InputText id="new-name" class="form-control" @bind-Value="_newCategory.Name" placeholder="F.eks. Hage" />
+                <button type="submit" class="btn btn-success text-nowrap" disabled="@Disabled">Legg til</button>
+            </div>
+            <ValidationMessage For="() => _newCategory.Name" class="text-danger small" />
+        </EditForm>
+
+        @* ---------- Liste ---------- *@
+        <div class="card shadow-sm">
+            <ul class="list-group list-group-flush">
+                @foreach (var category in State.Categories.OrderBy(c => c.Name))
+                {
+                    var usage = UsageFor(category.Id);
+
+                    <li class="list-group-item py-3">
+                        @if (_editingId == category.Id)
+                        {
+                            <div class="d-flex flex-wrap gap-2">
+                                <label class="visually-hidden" for="edit-@category.Id">Nytt navn</label>
+                                <input id="edit-@category.Id" class="form-control flex-grow-1" style="max-width: 20rem"
+                                       @bind="_editName" maxlength="50" />
+                                <button class="btn btn-success" disabled="@Disabled" @onclick="() => UpdateAsync(category)">Lagre</button>
+                                <button class="btn btn-outline-secondary" @onclick="() => _editingId = null">Avbryt</button>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                <div>
+                                    <div class="fw-semibold">@category.Name</div>
+                                    <div class="small text-muted">
+                                        @(usage == 0 ? "Ingen annonser" : usage == 1 ? "1 annonse" : $"{usage} annonser")
+                                    </div>
+                                </div>
+
+                                <div class="d-flex flex-wrap gap-2">
+                                    @if (_confirmDeleteId == category.Id)
+                                    {
+                                        <span class="small align-self-center">Slette «@category.Name»?</span>
+                                        <button class="btn btn-sm btn-danger" disabled="@Disabled" @onclick="() => DeleteAsync(category)">Ja, slett</button>
+                                        <button class="btn btn-sm btn-outline-secondary" @onclick="() => _confirmDeleteId = null">Avbryt</button>
+                                    }
+                                    else
+                                    {
+                                        <button class="btn btn-sm btn-outline-secondary" disabled="@Disabled"
+                                                @onclick="() => StartEdit(category)">Gi nytt navn</button>
+                                        <button class="btn btn-sm btn-outline-danger" disabled="@Disabled"
+                                                title="@(usage > 0 ? "Kategorien er i bruk" : null)"
+                                                @onclick="() => _confirmDeleteId = category.Id">Slett</button>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </li>
+                }
+            </ul>
+        </div>
+    }
+</div>
+
+@code {
+    [PersistentState] public AdminData? State { get; set; }
+
+    private CategoryRequest _newCategory = new();
+    private int? _editingId;
+    private string _editName = string.Empty;
+    private int? _confirmDeleteId;
+    private bool _busy;
+    private string? _message;
+    private bool _messageIsError;
+
+    private bool Disabled => _busy || !RendererInfo.IsInteractive;
+
+    protected override async Task OnInitializedAsync()
+    {
+        State ??= await LoadAsync();
+    }
+
+    private async Task<AdminData> LoadAsync()
+    {
+        var categoriesTask = Api.GetCategoriesAsync();
+        var statsTask = Api.GetMarketOverviewAsync();
+        await Task.WhenAll(categoriesTask, statsTask);
+
+        if (!categoriesTask.Result.Success)
+            return new AdminData { Error = categoriesTask.Result.ErrorMessage };
+
+        return new AdminData
+        {
+            Categories = categoriesTask.Result.Data!,
+            Stats = statsTask.Result.Data ?? []
+        };
+    }
+
+    // Antall annonser (alle statuser) i kategorien, fra statistikken
+    private int UsageFor(int categoryId) =>
+        State!.Stats.FirstOrDefault(s => s.CategoryId == categoryId) is { } s
+            ? s.ActiveCount + s.SoldCount + s.RemovedCount
+            : 0;
+
+    private async Task CreateAsync()
+    {
+        _busy = true;
+        var result = await Api.CreateCategoryAsync(new CategoryRequest { Name = _newCategory.Name.Trim() });
+
+        if (result.Success)
+        {
+            State!.Categories.Add(result.Data!);
+            ShowSuccess($"Kategorien «{result.Data!.Name}» er lagt til.");
+            _newCategory = new();
+        }
+        else ShowError(result.ErrorMessage);
+
+        _busy = false;
+    }
+
+    private void StartEdit(CategoryDto category)
+    {
+        _editingId = category.Id;
+        _editName = category.Name;
+        _confirmDeleteId = null;
+    }
+
+    private async Task UpdateAsync(CategoryDto category)
+    {
+        var name = _editName.Trim();
+        if (string.IsNullOrEmpty(name))
+        {
+            ShowError("Navnet kan ikke være tomt.");
+            return;
+        }
+
+        _busy = true;
+        var result = await Api.UpdateCategoryAsync(category.Id, new CategoryRequest { Name = name });
+
+        if (result.Success)
+        {
+            category.Name = result.Data!.Name;
+            _editingId = null;
+            ShowSuccess($"Kategorien heter nå «{category.Name}».");
+        }
+        else ShowError(result.ErrorMessage);
+
+        _busy = false;
+    }
+
+    private async Task DeleteAsync(CategoryDto category)
+    {
+        _busy = true;
+        var result = await Api.DeleteCategoryAsync(category.Id);
+        _confirmDeleteId = null;
+
+        if (result.Success)
+        {
+            State!.Categories.Remove(category);
+            ShowSuccess($"Kategorien «{category.Name}» er slettet.");
+        }
+        else ShowError(result.ErrorMessage);   // f.eks. 409: kategorien er i bruk
+
+        _busy = false;
+    }
+
+    private void ShowSuccess(string text) { _message = text; _messageIsError = false; }
+    private void ShowError(string? text) { _message = text ?? "Noe gikk galt."; _messageIsError = true; }
+
+    public class AdminData
+    {
+        public List<CategoryDto> Categories { get; set; } = [];
+        public List<CategoryStatsDto> Stats { get; set; } = [];
+        public string? Error { get; set; }
+    }
+}

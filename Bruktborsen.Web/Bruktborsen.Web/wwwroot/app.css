@@ -179,3 +179,90 @@ body {
     max-height: 220px;
     object-fit: cover;
 }
+
+/* Statistikk: liggende søyler */
+.stat-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.stat-row {
+    display: grid;
+    grid-template-columns: minmax(7rem, 9rem) 1fr auto;
+    align-items: center;
+    gap: .75rem;
+    width: 100%;
+    padding: .4rem .5rem;
+    border: 0;
+    border-radius: .375rem;
+    background: none;
+    color: inherit;
+    font-size: .875rem;
+    text-align: left;
+}
+
+.stat-row:hover:not(:disabled),
+.stat-row.active {
+    background: #eef5f1;
+}
+
+.stat-row.active .stat-row__label {
+    font-weight: 700;
+}
+
+.stat-row__label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.stat-row__bar {
+    height: .75rem;
+    border-radius: 999px;
+    background: #ecece8;
+    overflow: hidden;
+}
+
+.stat-row__fill {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: var(--bs-success);
+    transition: width .3s ease;
+}
+
+.stat-row__value {
+    min-width: 5.5rem;
+    font-weight: 600;
+    text-align: right;
+    white-space: nowrap;
+}
+
+/* Statistikk: stablet søyle for valgt kategori */
+.stacked-bar {
+    display: flex;
+    height: .9rem;
+    border-radius: 999px;
+    overflow: hidden;
+    background: #ecece8;
+}
+
+.legend-dot {
+    display: inline-block;
+    width: .65rem;
+    height: .65rem;
+    margin-right: .2rem;
+    border-radius: 50%;
+}
+
+@media (max-width: 575.98px) {
+    .stat-row {
+        grid-template-columns: 6rem 1fr auto;
+        gap: .5rem;
+    }
+
+    .stat-row__value {
+        min-width: 4.5rem;
+    }
+}
