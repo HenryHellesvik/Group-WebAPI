@@ -92,7 +92,7 @@ else
                         {
                             var value = _current.Value(row);
                             <button type="button"
-                                    class="stat-row @(row.CategoryId == _selectedId ? "active" : "")"
+                                    class="stat-row @ConsoleStyle.CssClass(row.CategoryName) @(row.CategoryId == _selectedId ? "active" : "")"
                                     disabled="@(!RendererInfo.IsInteractive)"
                                     @onclick="() => _selectedId = row.CategoryId">
                                 <span class="stat-row__label">@row.CategoryName</span>

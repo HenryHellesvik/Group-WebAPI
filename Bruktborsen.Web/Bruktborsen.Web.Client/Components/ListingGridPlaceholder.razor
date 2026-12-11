@@ -1,0 +1,27 @@
+﻿@* Grå «skjelettkort» som vises mens annonsene hentes (streaming rendering) *@
+
+<span class="visually-hidden" role="status">Henter annonser …</span>
+
+<div class="row @RowClass g-3" aria-hidden="true">
+    @for (var i = 0; i < Count; i++)
+    {
+        <div class="col">
+            <div class="card h-100 listing-card">
+                <div class="listing-card__img placeholder-glow">
+                    <span class="placeholder w-100 h-100 rounded"></span>
+                </div>
+                <div class="card-body pb-2 placeholder-glow">
+                    <span class="placeholder col-4 mb-2"></span>
+                    <span class="placeholder placeholder-lg col-6 d-block mb-2"></span>
+                    <span class="placeholder col-11"></span>
+                    <span class="placeholder col-8"></span>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public int Count { get; set; } = 8;
+    [Parameter] public string RowClass { get; set; } = "row-cols-2 row-cols-md-3 row-cols-xl-4";
+}

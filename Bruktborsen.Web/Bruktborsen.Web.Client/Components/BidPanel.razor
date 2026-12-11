@@ -60,11 +60,8 @@
         {
             <div class="alert alert-danger mt-3 mb-0" role="alert">@_error</div>
         }
-        @if (_success is not null)
-        {
-            <div class="alert alert-success mt-3 mb-0" role="status">@_success</div>
-        }
     </div>
+    <Toaster @ref="_toaster" />
 </div>
 
 @code {
@@ -80,7 +77,7 @@
     private int? _pendingAmount;
     private bool _busy;
     private string? _error;
-    private string? _success;
+    private Toaster _toaster = default!;
 
     // Samme regel som i API-et (OfferService)
     private int MinimumBid => (int)Math.Ceiling(AskingPrice * 0.5);
@@ -101,14 +98,14 @@
     private async Task SubmitAsync()
     {
         _busy = true;
-        _error = _success = null;
+        _error = null;
 
         var result = await Api.CreateOfferAsync(ListingId, _request.Amount!.Value);
         if (result.Success)
         {
             _pendingOfferId = result.Data!.Id;
             _pendingAmount = result.Data.Amount;
-            _success = "Budet er sendt! Selgeren kan nå akseptere eller avslå det.";
+            _toaster.ShowSuccess($"Budet på {Display.Price(_pendingAmount ?? 0)} er sendt! Selgeren kan nå akseptere eller avslå det.");
             _request = new();
         }
         else
@@ -122,14 +119,14 @@
     private async Task WithdrawAsync()
     {
         _busy = true;
-        _error = _success = null;
+        _error = null;
 
         var result = await Api.WithdrawOfferAsync(_pendingOfferId!.Value);
         if (result.Success)
         {
             _pendingOfferId = null;
             _pendingAmount = null;
-            _success = "Budet er trukket.";
+            _toaster.ShowSuccess("Budet er trukket.");
         }
         else
         {

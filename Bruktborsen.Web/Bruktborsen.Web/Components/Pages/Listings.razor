@@ -21,9 +21,9 @@
                 <label class="form-label small fw-semibold" for="f-category">Kategori</label>
                 <select id="f-category" class="form-select" name="categoryId" onchange="this.form.requestSubmit()">
                     <option value="">Alle kategorier</option>
-                    @foreach (var category in categories)
+                    @foreach (var category in _categories)
                     {
-                        <option value="@category.Id" selected="@(category.Id == categoryId)">@category.Name</option>
+                        <option value="@category.Id" selected="@(category.Id == _categoryId)">@category.Name</option>
                     }
                 </select>
             </div>
@@ -34,7 +34,7 @@
                     <option value="">Alle tilstander</option>
                     @foreach (var c in Display.AllConditions)
                     {
-                        <option value="@c" selected="@(c == condition)">@Display.Label(c)</option>
+                        <option value="@c" selected="@(c == _condition)">@Display.Label(c)</option>
                     }
                 </select>
             </div>
@@ -44,10 +44,10 @@
                 <div class="d-flex gap-2">
                     <label class="visually-hidden" for="f-min">Fra pris</label>
                     <input id="f-min" class="form-control" type="number" name="minPrice" min="0" inputmode="numeric"
-                           value="@minPrice" placeholder="Fra" />
+                           value="@_minPrice" placeholder="Fra" />
                     <label class="visually-hidden" for="f-max">Til pris</label>
                     <input id="f-max" class="form-control" type="number" name="maxPrice" min="0" inputmode="numeric"
-                           value="@maxPrice" placeholder="Til" />
+                           value="@_maxPrice" placeholder="Til" />
                 </div>
             </fieldset>
 
@@ -65,13 +65,13 @@
         <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
             <div>
                 <h1 class="h3 mb-1">@HeadingText</h1>
-                @if (result is { Success: true })
+                @if (_result is { Success: true })
                 {
                     <p class="text-muted mb-0">
-                        @(total == 1 ? "1 annonse" : $"{total} annonser")
-                        @if (pageCount > 1)
+                        @(_total == 1 ? "1 annonse" : $"{_total} annonser")
+                        @if (_pageCount > 1)
                         {
-                            <text> · viser @((currentPage - 1) * PageSize + 1)–@Math.Min(currentPage * PageSize, total)</text>
+                            <text> · viser @((_currentPage - 1) * PageSize + 1)–@Math.Min(_currentPage * PageSize, _total)</text>
                         }
                     </p>
                 }
@@ -81,27 +81,25 @@
                 <label class="small text-muted text-nowrap" for="f-sort">Sorter etter</label>
                 <select id="f-sort" class="form-select form-select-sm w-auto" name="sort" form="filter-form"
                         onchange="this.form.requestSubmit()">
-                    <option value="@ListingSort.Newest" selected="@(sort == ListingSort.Newest)">Nyeste først</option>
-                    <option value="@ListingSort.PriceAsc" selected="@(sort == ListingSort.PriceAsc)">Lavest pris</option>
-                    <option value="@ListingSort.PriceDesc" selected="@(sort == ListingSort.PriceDesc)">Høyest pris</option>
+                    <option value="@ListingSort.Newest" selected="@(_sort == ListingSort.Newest)">Nyeste først</option>
+                    <option value="@ListingSort.PriceAsc" selected="@(_sort == ListingSort.PriceAsc)">Lavest pris</option>
+                    <option value="@ListingSort.PriceDesc" selected="@(_sort == ListingSort.PriceDesc)">Høyest pris</option>
                 </select>
             </div>
         </div>
 
-        @if (result is null)
+        @if (_result is null)
         {
-            <div class="d-flex align-items-center gap-2 text-muted py-5">
-                <div class="spinner-border spinner-border-sm" role="status"></div>
-                Henter annonser …
-            </div>
+            <ListingGridPlaceholder Count="6" RowClass="row-cols-2 row-cols-md-3" />
         }
-        else if (!result.Success)
+        
+        else if (!_result.Success)
         {
             <div class="alert alert-danger" role="alert">
-                <strong>Kunne ikke vise annonser.</strong> @result.ErrorMessage
+                <strong>Kunne ikke vise annonser.</strong> @_result.ErrorMessage
             </div>
         }
-        else if (total == 0)
+        else if (_total == 0)
         {
             <div class="text-center py-5 px-3 border rounded-3 bg-body">
                 <h2 class="h5">Ingen treff</h2>
@@ -112,29 +110,29 @@
         else
         {
             <div class="row row-cols-2 row-cols-md-3 g-3">
-                @foreach (var listing in pageItems)
+                @foreach (var listing in _pageItems)
                 {
                     <div class="col"><ListingCard Listing="listing" /></div>
                 }
             </div>
 
-            @if (pageCount > 1)
+            @if (_pageCount > 1)
             {
                 <nav class="mt-4" aria-label="Sider">
                     <ul class="pagination justify-content-center flex-wrap">
-                        <li class="page-item @(currentPage == 1 ? "disabled" : "")">
-                            <a class="page-link" href="@PageUrl(currentPage - 1)">Forrige</a>
+                        <li class="page-item @(_currentPage == 1 ? "disabled" : "")">
+                            <a class="page-link" href="@PageUrl(_currentPage - 1)">Forrige</a>
                         </li>
-                        @for (var p = 1; p <= pageCount; p++)
+                        @for (var p = 1; p <= _pageCount; p++)
                         {
                             var pageNumber = p;
-                            <li class="page-item @(pageNumber == currentPage ? "active" : "")">
+                            <li class="page-item @(pageNumber == _currentPage ? "active" : "")">
                                 <a class="page-link" href="@PageUrl(pageNumber)"
-                                   aria-current="@(pageNumber == currentPage ? "page" : null)">@pageNumber</a>
+                                   aria-current="@(pageNumber == _currentPage ? "page" : null)">@pageNumber</a>
                             </li>
                         }
-                        <li class="page-item @(currentPage == pageCount ? "disabled" : "")">
-                            <a class="page-link" href="@PageUrl(currentPage + 1)">Neste</a>
+                        <li class="page-item @(_currentPage == _pageCount ? "disabled" : "")">
+                            <a class="page-link" href="@PageUrl(_currentPage + 1)">Neste</a>
                         </li>
                     </ul>
                 </nav>
@@ -154,60 +152,60 @@
     [SupplyParameterFromQuery(Name = "sort")] private string? SortText { get; set; }
     [SupplyParameterFromQuery(Name = "side")] private string? PageText { get; set; }
 
-    private int? categoryId;
-    private Condition? condition;
-    private int? minPrice;
-    private int? maxPrice;
-    private string sort = ListingSort.Newest;
-    private int currentPage = 1;
+    private int? _categoryId;
+    private Condition? _condition;
+    private int? _minPrice;
+    private int? _maxPrice;
+    private string _sort = ListingSort.Newest;
+    private int _currentPage = 1;
 
-    private List<CategoryDto> categories = [];
-    private ApiResult<List<ListingDto>>? result;
-    private List<ListingDto> pageItems = [];
-    private int total;
-    private int pageCount;
+    private List<CategoryDto> _categories = [];
+    private ApiResult<List<ListingDto>>? _result;
+    private List<ListingDto> _pageItems = [];
+    private int _total;
+    private int _pageCount;
 
     protected override async Task OnInitializedAsync()
     {
-        categoryId = ParseInt(CategoryIdText);
-        minPrice = ParseInt(MinPriceText);
-        maxPrice = ParseInt(MaxPriceText);
-        condition = Enum.TryParse<Condition>(ConditionText, out var c) && Enum.IsDefined(c) ? c : null;
-        sort = SortText is ListingSort.PriceAsc or ListingSort.PriceDesc ? SortText : ListingSort.Newest;
-        currentPage = Math.Max(1, ParseInt(PageText) ?? 1);
+        _categoryId = ParseInt(CategoryIdText);
+        _minPrice = ParseInt(MinPriceText);
+        _maxPrice = ParseInt(MaxPriceText);
+        _condition = Enum.TryParse<Condition>(ConditionText, out var c) && Enum.IsDefined(c) ? c : null;
+        _sort = SortText is ListingSort.PriceAsc or ListingSort.PriceDesc ? SortText : ListingSort.Newest;
+        _currentPage = Math.Max(1, ParseInt(PageText) ?? 1);
 
         var query = new ListingQuery
         {
             Search = Search,
-            CategoryId = categoryId,
-            Condition = condition,
-            MinPrice = minPrice,
-            MaxPrice = maxPrice,
-            Sort = sort
+            CategoryId = _categoryId,
+            Condition = _condition,
+            MinPrice = _minPrice,
+            MaxPrice = _maxPrice,
+            Sort = _sort
         };
 
         var categoriesTask = Api.GetCategoriesAsync();
         var listingsTask = Api.SearchListingsAsync(query);
         await Task.WhenAll(categoriesTask, listingsTask);
 
-        categories = categoriesTask.Result.Data ?? [];
-        result = listingsTask.Result;
+        _categories = categoriesTask.Result.Data ?? [];
+        _result = listingsTask.Result;
         
-        if (result.Success)
+        if (_result.Success)
         {
-            var all = result.Data!;
-            total = all.Count;
-            pageCount = (int)Math.Ceiling(total / (double)PageSize);
-            currentPage = Math.Min(currentPage, Math.Max(1, pageCount));
-            pageItems = all.Skip((currentPage - 1) * PageSize).Take(PageSize).ToList();
+            var all = _result.Data!;
+            _total = all.Count;
+            _pageCount = (int)Math.Ceiling(_total / (double)PageSize);
+            _currentPage = Math.Min(_currentPage, Math.Max(1, _pageCount));
+            _pageItems = all.Skip((_currentPage - 1) * PageSize).Take(PageSize).ToList();
         }
     }
 
     private bool HasFilters =>
-        !string.IsNullOrWhiteSpace(Search) || categoryId.HasValue || condition.HasValue
-        || minPrice.HasValue || maxPrice.HasValue;
+        !string.IsNullOrWhiteSpace(Search) || _categoryId.HasValue || _condition.HasValue
+        || _minPrice.HasValue || _maxPrice.HasValue;
 
-    private string? CategoryName => categories.FirstOrDefault(c => c.Id == categoryId)?.Name;
+    private string? CategoryName => _categories.FirstOrDefault(c => c.Id == _categoryId)?.Name;
 
     private string HeadingText =>
         !string.IsNullOrWhiteSpace(Search) ? $"Treff for «{Search.Trim()}»"

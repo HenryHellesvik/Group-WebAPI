@@ -248,3 +248,59 @@ h1:focus {
 .blazor-error-boundary::after {
     content: "Det oppstod en feil i denne delen av siden.";
 }
+
+/* Lys/mørk modus: viser måne i lys modus og sol i mørk */
+.theme-icon-sun {
+    display: none;
+}
+
+html[data-bs-theme="dark"] .theme-icon-sun {
+    display: inline;
+}
+
+html[data-bs-theme="dark"] .theme-icon-moon {
+    display: none;
+}
+
+/* ---------- Konsollfarger ----------
+   Faste merkefarger per konsoll, valgt mørke nok til hvit tekst (kontrast over 4,5:1)
+   i både lys og mørk modus. Dette er de eneste faste fargene i appen. */
+.console-gb    { --console-color: #5c6b2e; }
+.console-gc    { --console-color: #5b3e8a; }
+.console-ds    { --console-color: #4a5562; }
+.console-3ds   { --console-color: #b0122a; }
+.console-wii   { --console-color: #1a73a8; }
+.console-other { --console-color: var(--bs-secondary); }
+
+.badge-console {
+    background-color: var(--console-color, var(--bs-secondary));
+    color: #fff;
+    font-weight: 600;
+}
+
+/* Fargestripe øverst på annonsekortet */
+.listing-card[class*="console-"] {
+    border-top: 4px solid var(--console-color);
+}
+
+/* Kategoriknappene på forsiden */
+.btn-console {
+    --bs-btn-color: #fff;
+    --bs-btn-bg: var(--console-color);
+    --bs-btn-border-color: var(--console-color);
+    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-bg: var(--console-color);
+    --bs-btn-hover-border-color: var(--console-color);
+    --bs-btn-active-color: #fff;
+    --bs-btn-active-bg: var(--console-color);
+    --bs-btn-active-border-color: var(--console-color);
+}
+
+.btn-console:hover {
+    filter: brightness(1.15);
+}
+
+/* Søylene i statistikken får konsollens farge */
+.stat-row__fill {
+    background: var(--console-color, var(--bs-primary));
+}

@@ -5,11 +5,20 @@
 
 @if (_listingResult is null)
 {
-    <div class="d-flex align-items-center gap-2 text-muted py-5">
-        <div class="spinner-border spinner-border-sm" role="status"></div>
-        Henter annonsen …
+    <span class="visually-hidden" role="status">Henter annonsen …</span>
+    <div class="placeholder-glow" aria-hidden="true">
+        <span class="placeholder placeholder-lg col-6 mb-2"></span>
+        <span class="placeholder placeholder-lg col-3 d-block mb-4"></span>
+        <div class="row g-4">
+            <div class="col-lg-7"><span class="placeholder w-100 rounded-3" style="height: 360px"></span></div>
+            <div class="col-lg-5">
+                <span class="placeholder w-100 rounded-3 mb-3" style="height: 160px"></span>
+                <span class="placeholder w-100 rounded-3" style="height: 200px"></span>
+            </div>
+        </div>
     </div>
 }
+
 else if (_listingResult.IsNotFound)
 {
     <PageTitle>Fant ikke annonsen – Bruktbørsen</PageTitle>
@@ -19,10 +28,12 @@ else if (_listingResult.IsNotFound)
         <a class="btn btn-success" href="annonser">Se alle annonser</a>
     </div>
 }
+
 else if (!_listingResult.Success)
 {
     <div class="alert alert-danger" role="alert">@_listingResult.ErrorMessage</div>
 }
+
 else
 {
     <PageTitle>@_listing!.Title – Bruktbørsen</PageTitle>
@@ -42,7 +53,7 @@ else
             <div class="display-6 fw-bold">@Display.Price(_listing.Price)</div>
             <div class="d-flex flex-wrap gap-1 mt-2">
                 <span class="badge bg-body-secondary text-body border fw-normal">@Display.Label(_listing.Condition)</span>
-                <span class="badge bg-body-secondary text-body border fw-normal">@_listing.CategoryName</span>
+                <span class="badge badge-console @ConsoleStyle.CssClass(_listing.CategoryName)">@_listing.CategoryName</span>
                 @if (_listing.Status != ListingStatus.Active)
                 {
                     <span class="badge text-bg-secondary">@Display.Label(_listing.Status)</span>

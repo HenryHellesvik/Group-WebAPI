@@ -5,20 +5,13 @@
 
 <PageTitle>Administrer kategorier – Bruktbørsen</PageTitle>
 
+<Toaster @ref="_toaster" />
+
 <div class="mx-auto" style="max-width: 760px">
     <h1 class="h3 mb-1">Administrer kategorier</h1>
     <p class="text-muted mb-4">
         Legg til, gi nytt navn eller slett kategorier. En kategori som brukes av annonser, kan ikke slettes.
     </p>
-
-    @if (_message is not null)
-    {
-        <div class="alert alert-@(_messageIsError ? "danger" : "success") d-flex justify-content-between gap-2"
-             role="@(_messageIsError ? "alert" : "status")">
-            <span>@_message</span>
-            <button type="button" class="btn-close" aria-label="Lukk" @onclick="() => _message = null"></button>
-        </div>
-    }
 
     @if (State is null)
     {
@@ -105,8 +98,10 @@
     private string _editName = string.Empty;
     private int? _confirmDeleteId;
     private bool _busy;
-    private string? _message;
-    private bool _messageIsError;
+    
+    private Toaster _toaster = default!;
+    private void _ShowSuccess(string text) => _toaster.ShowSuccess(text);
+    private void _ShowError(string? text) => _toaster.ShowError(text);
 
     private bool Disabled => _busy || !RendererInfo.IsInteractive;
 
@@ -145,10 +140,10 @@
         if (result.Success)
         {
             State!.Categories.Add(result.Data!);
-            ShowSuccess($"Kategorien «{result.Data!.Name}» er lagt til.");
+            _ShowSuccess($"Kategorien «{result.Data!.Name}» er lagt til.");
             _newCategory = new();
         }
-        else ShowError(result.ErrorMessage);
+        else _ShowError(result.ErrorMessage);
 
         _busy = false;
     }
@@ -165,7 +160,7 @@
         var name = _editName.Trim();
         if (string.IsNullOrEmpty(name))
         {
-            ShowError("Navnet kan ikke være tomt.");
+            _ShowError("Navnet kan ikke være tomt.");
             return;
         }
 
@@ -176,9 +171,9 @@
         {
             category.Name = result.Data!.Name;
             _editingId = null;
-            ShowSuccess($"Kategorien heter nå «{category.Name}».");
+            _ShowSuccess($"Kategorien heter nå «{category.Name}».");
         }
-        else ShowError(result.ErrorMessage);
+        else _ShowError(result.ErrorMessage);
 
         _busy = false;
     }
@@ -192,15 +187,12 @@
         if (result.Success)
         {
             State!.Categories.Remove(category);
-            ShowSuccess($"Kategorien «{category.Name}» er slettet.");
+            _ShowSuccess($"Kategorien «{category.Name}» er slettet.");
         }
-        else ShowError(result.ErrorMessage);   // f.eks. 409: kategorien er i bruk
+        else _ShowError(result.ErrorMessage);   // f.eks. 409: kategorien er i bruk
 
         _busy = false;
     }
-
-    private void ShowSuccess(string text) { _message = text; _messageIsError = false; }
-    private void ShowError(string? text) { _message = text ?? "Noe gikk galt."; _messageIsError = true; }
 
     public class AdminData
     {

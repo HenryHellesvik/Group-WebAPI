@@ -1,20 +1,26 @@
-﻿@* Annonsekort i rutenett. Hele kortet er en lenke til annonsen. *@
+﻿@* Annonsekort. Hele kortet er en lenke, og fargestripen øverst viser konsollen. *@
 
-<a class="card h-100 text-decoration-none text-reset listing-card" href="annonser/@Listing.Id">
+<a class="card h-100 text-decoration-none text-reset listing-card @ConsoleStyle.CssClass(Listing.CategoryName)"
+   href="annonser/@Listing.Id">
     @if (!string.IsNullOrWhiteSpace(Listing.ImageUrl))
     {
         <img src="@Listing.ImageUrl" class="card-img-top listing-card__img" alt="" loading="lazy" />
     }
     else
     {
-        <div class="card-img-top listing-card__img listing-card__noimg">Ingen bilde</div>
+        <div class="card-img-top listing-card__img listing-card__noimg">
+            <i class="bi bi-image fs-2" aria-hidden="true"></i>
+        </div>
     }
 
     <div class="card-body pb-2">
+        <span class="badge badge-console mb-2">@Listing.CategoryName</span>
         <div class="fw-bold fs-5">@Display.Price(Listing.Price)</div>
         <h3 class="h6 fw-normal mb-2 listing-card__title">@Listing.Title</h3>
         <div class="d-flex flex-wrap gap-1">
-            <span class="badge bg-body-secondary text-body border fw-normal">@Display.Label(Listing.Condition)</span>
+            <span class="badge bg-body-secondary text-body border fw-normal">
+                <i class="bi bi-box-seam me-1" aria-hidden="true"></i>@Display.Label(Listing.Condition)
+            </span>
             @if (Listing.Status != ListingStatus.Active)
             {
                 <span class="badge text-bg-secondary">@Display.Label(Listing.Status)</span>
@@ -22,8 +28,8 @@
         </div>
     </div>
 
-    <div class="card-footer bg-transparent border-0 pt-0 small text-muted">
-        @Listing.CategoryName · @Display.TimeAgo(Listing.CreatedDate)
+    <div class="card-footer bg-transparent border-0 pt-0 small text-body-secondary">
+        <i class="bi bi-clock me-1" aria-hidden="true"></i>@Display.TimeAgo(Listing.CreatedDate)
     </div>
 </a>
 

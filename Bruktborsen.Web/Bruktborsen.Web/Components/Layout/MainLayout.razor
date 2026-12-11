@@ -2,7 +2,7 @@
 
 <nav class="navbar navbar-expand-lg bg-primary mb-4" data-bs-theme="dark">
     <div class="container">
-        <a class="navbar-brand fw-bold" href="/">Bruktbørsen</a>
+        <a class="navbar-brand fw-bold" href="/"><i class="bi bi-controller me-2" aria-hidden="true"></i>Bruktbørsen</a>
 
         <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#main-nav"
                 aria-controls="main-nav" aria-expanded="false" aria-label="Vis meny">
@@ -11,29 +11,46 @@
 
         <div class="collapse navbar-collapse" id="main-nav">
             <ul class="navbar-nav me-auto mb-2 mb-lg-0">
-                <li class="nav-item"><NavLink class="nav-link" href="annonser">Annonser</NavLink></li>
-                <li class="nav-item"><NavLink class="nav-link" href="statistikk">Statistikk</NavLink></li>
+                <li class="nav-item">
+                    <NavLink class="nav-link" href="annonser"><i class="bi bi-grid me-1" aria-hidden="true"></i>Annonser</NavLink>
+                </li>
+                <li class="nav-item">
+                    <NavLink class="nav-link" href="statistikk"><i class="bi bi-bar-chart me-1" aria-hidden="true"></i>Statistikk</NavLink>
+                </li>
                 <AuthorizeView>
-                    <li class="nav-item"><NavLink class="nav-link" href="mine-sider">Mine sider</NavLink></li>
+                    <li class="nav-item">
+                        <NavLink class="nav-link" href="mine-sider"><i class="bi bi-person me-1" aria-hidden="true"></i>Mine sider</NavLink>
+                    </li>
                 </AuthorizeView>
                 <AuthorizeView Roles="Admin">
-                    <li class="nav-item"><NavLink class="nav-link" href="admin/kategorier">Kategorier</NavLink></li>
+                    <li class="nav-item">
+                        <NavLink class="nav-link" href="admin/kategorier"><i class="bi bi-shield-lock me-1" aria-hidden="true"></i>Kategorier</NavLink>
+                    </li>
                 </AuthorizeView>
             </ul>
 
             <div class="d-flex flex-wrap align-items-center gap-2 pb-2 pb-lg-0">
-                <a class="btn btn-light btn-sm" href="annonser/ny">+ Legg ut annonse</a>
+                <button type="button" class="btn btn-outline-light btn-sm" data-theme-toggle
+                        onclick="bbTheme.toggle()" aria-label="Bytt mellom lys og mørk modus">
+                    <i class="bi bi-moon-stars theme-icon-moon" aria-hidden="true"></i>
+                    <i class="bi bi-sun theme-icon-sun" aria-hidden="true"></i>
+                </button>
+                <a class="btn btn-light btn-sm" href="annonser/ny"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Legg ut annonse</a>
                 <AuthorizeView>
                     <Authorized>
                         <span class="navbar-text small d-none d-lg-inline">@context.User.Identity?.Name</span>
                         <form action="logout" method="post" class="m-0">
                             <AntiforgeryToken />
                             <input type="hidden" name="returnUrl" value="/" />
-                            <button type="submit" class="btn btn-outline-light btn-sm">Logg ut</button>
+                            <button type="submit" class="btn btn-outline-light btn-sm">
+                                <i class="bi bi-box-arrow-right me-1" aria-hidden="true"></i>Logg ut
+                            </button>
                         </form>
                     </Authorized>
                     <NotAuthorized>
-                        <a class="btn btn-outline-light btn-sm" href="login">Logg inn</a>
+                        <a class="btn btn-outline-light btn-sm" href="login">
+                            <i class="bi bi-box-arrow-in-right me-1" aria-hidden="true"></i>Logg inn
+                        </a>
                     </NotAuthorized>
                 </AuthorizeView>
             </div>

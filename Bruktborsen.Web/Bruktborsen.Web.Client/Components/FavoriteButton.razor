@@ -3,22 +3,22 @@
 
 @if (!IsLoggedIn)
 {
-    <a class="btn btn-outline-secondary" href="@LoginUrl">♡ Lagre som favoritt</a>
+    <a class="btn btn-outline-danger" href="@LoginUrl">
+        <i class="bi bi-heart me-1" aria-hidden="true"></i>Lagre som favoritt
+    </a>
 }
 else
 {
     <button type="button"
-            class="btn @(_isFavorite ? "btn-danger" : "btn-outline-secondary")"
-            aria-pressed="@(_isFavorite ? "true" : "false")"
-            disabled="@(_busy || !RendererInfo.IsInteractive)"
+            class="btn @(isFavorite ? "btn-danger" : "btn-outline-danger")"
+            aria-pressed="@(isFavorite ? "true" : "false")"
+            disabled="@(busy || !RendererInfo.IsInteractive)"
             @onclick="ToggleAsync">
-        @(_isFavorite ? "♥ Lagret som favoritt" : "♡ Lagre som favoritt")
+        <i class="bi @(isFavorite ? "bi-heart-fill" : "bi-heart") me-1" aria-hidden="true"></i>
+        @(isFavorite ? "Lagret som favoritt" : "Lagre som favoritt")
     </button>
 
-    @if (_error is not null)
-    {
-        <div class="small text-danger mt-1" role="alert">@_error</div>
-    }
+    <Toaster @ref="toaster" />
 }
 
 @code {
@@ -27,26 +27,30 @@ else
     [Parameter] public bool IsLoggedIn { get; set; }
     [Parameter] public string LoginUrl { get; set; } = "login";
 
-    private bool _isFavorite;
-    private bool _busy;
-    private string? _error;
+    private Toaster toaster = default!;
+    private bool isFavorite;
+    private bool busy;
 
-    protected override void OnInitialized() => _isFavorite = IsFavorite;
+    protected override void OnInitialized() => isFavorite = IsFavorite;
 
     private async Task ToggleAsync()
     {
-        _busy = true;
-        _error = null;
+        busy = true;
 
-        var result = _isFavorite
+        var result = isFavorite
             ? await Api.RemoveFavoriteAsync(ListingId)
             : await Api.AddFavoriteAsync(ListingId);
 
         if (result.Success)
-            _isFavorite = !_isFavorite;
+        {
+            isFavorite = !isFavorite;
+            toaster.ShowSuccess(isFavorite ? "Lagret i favorittene dine." : "Fjernet fra favorittene.");
+        }
         else
-            _error = result.ErrorMessage;
+        {
+            toaster.ShowError(result.ErrorMessage);
+        }
 
-        _busy = false;
+        busy = false;
     }
 }

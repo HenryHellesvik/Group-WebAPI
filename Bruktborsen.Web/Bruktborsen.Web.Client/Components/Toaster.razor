@@ -1,0 +1,71 @@
+﻿@* Toast-meldinger nederst til høyre. Brukes med @ref: toaster.ShowSuccess("...") *@
+@implements IDisposable
+
+<div class="toast-container position-fixed bottom-0 end-0 p-3" aria-live="polite">
+    @foreach (var toast in toasts)
+    {
+        <div @key="toast.Id" class="toast show align-items-center text-bg-@toast.Css border-0"
+             role="@(toast.IsError ? "alert" : "status")">
+            <div class="d-flex">
+                <div class="toast-body">
+                    <i class="bi @toast.Icon me-2" aria-hidden="true"></i>@toast.Text
+                </div>
+                <button type="button" class="btn-close btn-close-white me-2 m-auto" aria-label="Lukk"
+                        @onclick="() => Remove(toast.Id)"></button>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private readonly List<ToastItem> toasts = [];
+    private readonly CancellationTokenSource cts = new();
+    private int nextId;
+
+    public void ShowSuccess(string text) => Show(text, isError: false);
+
+    public void ShowError(string? text) => Show(text ?? "Noe gikk galt.", isError: true);
+
+    private void Show(string text, bool isError)
+    {
+        var toast = new ToastItem(++nextId, text, isError);
+        toasts.Add(toast);
+        if (toasts.Count > 3) toasts.RemoveAt(0);   // maks tre om gangen
+        StateHasChanged();
+
+        // Feil blir stående lenger, så brukeren rekker å lese dem
+        _ = HideLaterAsync(toast.Id, isError ? 8000 : 4000);
+    }
+
+    private async Task HideLaterAsync(int id, int milliseconds)
+    {
+        try
+        {
+            await Task.Delay(milliseconds, cts.Token);
+        }
+        catch (TaskCanceledException)
+        {
+            return;
+        }
+
+        await InvokeAsync(() => Remove(id));
+    }
+
+    private void Remove(int id)
+    {
+        toasts.RemoveAll(t => t.Id == id);
+        StateHasChanged();
+    }
+
+    public void Dispose()
+    {
+        cts.Cancel();
+        cts.Dispose();
+    }
+
+    private sealed record ToastItem(int Id, string Text, bool IsError)
+    {
+        public string Css => IsError ? "danger" : "success";
+        public string Icon => IsError ? "bi-exclamation-triangle-fill" : "bi-check-circle-fill";
+    }
+}
