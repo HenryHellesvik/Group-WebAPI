@@ -1,38 +1,45 @@
 ﻿@inherits LayoutComponentBase
 
-<header class="bg-white border-bottom mb-4">
-    <nav class="navbar navbar-expand container flex-wrap gap-2">
-        <a class="navbar-brand fw-bold text-success" href="/">Bruktbørsen</a>
+<nav class="navbar navbar-expand-lg bg-primary mb-4" data-bs-theme="dark">
+    <div class="container">
+        <a class="navbar-brand fw-bold" href="/">Bruktbørsen</a>
 
-        <div class="navbar-nav flex-wrap me-auto">
-            <NavLink class="nav-link" href="annonser">Annonser</NavLink>
-            <NavLink class="nav-link" href="statistikk">Statistikk</NavLink>
-            <AuthorizeView>
-                <NavLink class="nav-link" href="mine-sider">Mine sider</NavLink>
-            </AuthorizeView>
-            <AuthorizeView Roles="Admin">
-                <NavLink class="nav-link" href="admin/kategorier">Kategorier</NavLink>
-            </AuthorizeView>
-        </div>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#main-nav"
+                aria-controls="main-nav" aria-expanded="false" aria-label="Vis meny">
+            <span class="navbar-toggler-icon"></span>
+        </button>
 
-        <div class="d-flex align-items-center gap-2">
-            <a class="btn btn-success btn-sm" href="annonser/ny">+ Legg ut annonse</a>
-            <AuthorizeView>
-                <Authorized>
-                    <span class="small text-muted d-none d-md-inline">@context.User.Identity?.Name</span>
-                    <form action="logout" method="post" class="m-0">
-                        <AntiforgeryToken />
-                        <input type="hidden" name="returnUrl" value="/" />
-                        <button type="submit" class="btn btn-outline-secondary btn-sm">Logg ut</button>
-                    </form>
-                </Authorized>
-                <NotAuthorized>
-                    <a class="btn btn-outline-success btn-sm" href="login">Logg inn</a>
-                </NotAuthorized>
-            </AuthorizeView>
+        <div class="collapse navbar-collapse" id="main-nav">
+            <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                <li class="nav-item"><NavLink class="nav-link" href="annonser">Annonser</NavLink></li>
+                <li class="nav-item"><NavLink class="nav-link" href="statistikk">Statistikk</NavLink></li>
+                <AuthorizeView>
+                    <li class="nav-item"><NavLink class="nav-link" href="mine-sider">Mine sider</NavLink></li>
+                </AuthorizeView>
+                <AuthorizeView Roles="Admin">
+                    <li class="nav-item"><NavLink class="nav-link" href="admin/kategorier">Kategorier</NavLink></li>
+                </AuthorizeView>
+            </ul>
+
+            <div class="d-flex flex-wrap align-items-center gap-2 pb-2 pb-lg-0">
+                <a class="btn btn-light btn-sm" href="annonser/ny">+ Legg ut annonse</a>
+                <AuthorizeView>
+                    <Authorized>
+                        <span class="navbar-text small d-none d-lg-inline">@context.User.Identity?.Name</span>
+                        <form action="logout" method="post" class="m-0">
+                            <AntiforgeryToken />
+                            <input type="hidden" name="returnUrl" value="/" />
+                            <button type="submit" class="btn btn-outline-light btn-sm">Logg ut</button>
+                        </form>
+                    </Authorized>
+                    <NotAuthorized>
+                        <a class="btn btn-outline-light btn-sm" href="login">Logg inn</a>
+                    </NotAuthorized>
+                </AuthorizeView>
+            </div>
         </div>
-    </nav>
-</header>
+    </div>
+</nav>
 
 <main class="container pb-5">
     @Body

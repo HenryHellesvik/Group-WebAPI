@@ -13,7 +13,7 @@
 else if (_listingResult.IsNotFound)
 {
     <PageTitle>Fant ikke annonsen – Bruktbørsen</PageTitle>
-    <div class="text-center py-5 border rounded-3 bg-white">
+    <div class="text-center py-5 border rounded-3 bg-body">
         <h1 class="h4">Annonsen finnes ikke</h1>
         <p class="text-muted">Den kan være slettet, eller lenken kan være feil.</p>
         <a class="btn btn-success" href="annonser">Se alle annonser</a>
@@ -41,8 +41,8 @@ else
             <h1 class="h2 mb-1">@_listing.Title</h1>
             <div class="display-6 fw-bold">@Display.Price(_listing.Price)</div>
             <div class="d-flex flex-wrap gap-1 mt-2">
-                <span class="badge text-bg-light border fw-normal">@Display.Label(_listing.Condition)</span>
-                <span class="badge text-bg-light border fw-normal">@_listing.CategoryName</span>
+                <span class="badge bg-body-secondary text-body border fw-normal">@Display.Label(_listing.Condition)</span>
+                <span class="badge bg-body-secondary text-body border fw-normal">@_listing.CategoryName</span>
                 @if (_listing.Status != ListingStatus.Active)
                 {
                     <span class="badge text-bg-secondary">@Display.Label(_listing.Status)</span>

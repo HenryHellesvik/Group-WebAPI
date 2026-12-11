@@ -71,7 +71,7 @@ else
             @* ---------- MINE ANNONSER ---------- *@
             @if (Data.Listings.Count == 0)
             {
-                <div class="text-center py-5 border rounded-3 bg-white">
+                <div class="text-center py-5 border rounded-3 bg-body">
                     <h2 class="h5">Du har ingen annonser ennå</h2>
                     <p class="text-muted">Legg ut noe du ikke trenger lenger, så foreslår vi en pris.</p>
                     <a class="btn btn-success" href="annonser/ny">Legg ut annonse</a>
@@ -92,7 +92,7 @@ else
                                 }
                                 else
                                 {
-                                    <div class="my-thumb rounded bg-light"></div>
+                                    <div class="my-thumb rounded bg-body-tertiary"></div>
                                 }
 
                                 <div class="flex-grow-1 min-w-0">
@@ -192,7 +192,7 @@ else
             @* ---------- MINE BUD ---------- *@
             @if (Data.MyOffers.Count == 0)
             {
-                <div class="text-center py-5 border rounded-3 bg-white">
+                <div class="text-center py-5 border rounded-3 bg-body">
                     <h2 class="h5">Du har ikke gitt noen bud ennå</h2>
                     <p class="text-muted">Finn noe du liker og gi et bud direkte på annonsen.</p>
                     <a class="btn btn-success" href="annonser">Se annonser</a>
@@ -235,7 +235,7 @@ else
             @* ---------- FAVORITTER ---------- *@
             @if (Data.Favorites.Count == 0)
             {
-                <div class="text-center py-5 border rounded-3 bg-white">
+                <div class="text-center py-5 border rounded-3 bg-body">
                     <h2 class="h5">Ingen favoritter ennå</h2>
                     <p class="text-muted">Trykk «Lagre som favoritt» på en annonse for å samle den her.</p>
                     <a class="btn btn-success" href="annonser">Finn noe du liker</a>

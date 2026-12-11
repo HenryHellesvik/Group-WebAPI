@@ -14,7 +14,7 @@
         <div class="fw-bold fs-5">@Display.Price(Listing.Price)</div>
         <h3 class="h6 fw-normal mb-2 listing-card__title">@Listing.Title</h3>
         <div class="d-flex flex-wrap gap-1">
-            <span class="badge text-bg-light border fw-normal">@Display.Label(Listing.Condition)</span>
+            <span class="badge bg-body-secondary text-body border fw-normal">@Display.Label(Listing.Condition)</span>
             @if (Listing.Status != ListingStatus.Active)
             {
                 <span class="badge text-bg-secondary">@Display.Label(Listing.Status)</span>
