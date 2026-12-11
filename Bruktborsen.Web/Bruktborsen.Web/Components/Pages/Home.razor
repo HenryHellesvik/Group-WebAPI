@@ -1,12 +1,89 @@
 ﻿@page "/"
+@attribute [StreamRendering]
+@inject IBruktborsenApi Api
 
-<PageTitle>Bruktbørsen</PageTitle>
+<PageTitle>Bruktbørsen – kjøp og selg brukt</PageTitle>
 
-<div class="p-4 p-md-5 mb-4 bg-success text-white rounded-3">
+<div class="p-4 p-md-5 mb-5 bg-success text-white rounded-3">
     <h1 class="display-6 fw-bold">Gi ting et nytt liv</h1>
-    <p class="lead">Kjøp og selg brukt, med prisforslag basert på ekte salg.</p>
-    <form action="annonser" method="get" class="d-flex gap-2" style="max-width: 32rem">
-        <input class="form-control" type="search" name="search" placeholder="Hva leter du etter?" />
-        <button class="btn btn-light" type="submit">Søk</button>
+    <p class="lead mb-4">Kjøp og selg brukt, med prisforslag basert på hva lignende ting faktisk har solgt for.</p>
+    <form action="annonser" method="get" class="d-flex gap-2" style="max-width: 34rem" role="search">
+        <label for="home-search" class="visually-hidden">Søk i annonser</label>
+        <input id="home-search" class="form-control form-control-lg" type="search" name="search"
+               placeholder="Hva leter du etter?" />
+        <button class="btn btn-light btn-lg" type="submit">Søk</button>
     </form>
 </div>
+
+<section class="mb-5" aria-labelledby="categories-heading">
+    <h2 id="categories-heading" class="h4 mb-3">Utforsk kategorier</h2>
+
+    @if (categories is null)
+    {
+        <p class="text-muted">Henter kategorier …</p>
+    }
+    else if (!categories.Success)
+    {
+        <div class="alert alert-warning">@categories.ErrorMessage</div>
+    }
+    else
+    {
+        <div class="d-flex flex-wrap gap-2">
+            @foreach (var category in categories.Data!)
+            {
+                <a class="btn btn-outline-success rounded-pill" href="annonser?categoryId=@category.Id">@category.Name</a>
+            }
+        </div>
+    }
+</section>
+
+<section aria-labelledby="newest-heading">
+    <div class="d-flex justify-content-between align-items-baseline mb-3">
+        <h2 id="newest-heading" class="h4 mb-0">Nye annonser</h2>
+        <a href="annonser">Se alle annonser →</a>
+    </div>
+
+    @if (newest is null)
+    {
+        <div class="d-flex align-items-center gap-2 text-muted py-4">
+            <div class="spinner-border spinner-border-sm" role="status"></div>
+            Henter annonser …
+        </div>
+    }
+    else if (!newest.Success)
+    {
+        <div class="alert alert-danger">@newest.ErrorMessage</div>
+    }
+    else if (newest.Data!.Count == 0)
+    {
+        <div class="text-center text-muted py-5 border rounded-3 bg-white">
+            <p class="mb-2">Det er ingen annonser her ennå.</p>
+            <a class="btn btn-success" href="annonser/ny">Legg ut den første</a>
+        </div>
+    }
+    else
+    {
+        <div class="row row-cols-2 row-cols-md-3 row-cols-xl-4 g-3">
+            @foreach (var listing in newest.Data!.Take(8))
+            {
+                <div class="col"><ListingCard Listing="listing" /></div>
+            }
+        </div>
+    }
+</section>
+
+@code {
+    private ApiResult<List<CategoryDto>>? categories;
+    private ApiResult<List<ListingDto>>? newest;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Begge kallene kjøres samtidig
+        var categoriesTask = Api.GetCategoriesAsync();
+        var newestTask = Api.SearchListingsAsync(new ListingQuery { Sort = ListingSort.Newest });
+        await Task.WhenAll(categoriesTask, newestTask);
+
+        categories = categoriesTask.Result;
+        newest = newestTask.Result;
+    }
+}

@@ -1,0 +1,225 @@
+﻿@page "/annonser"
+@attribute [StreamRendering]
+@inject IBruktborsenApi Api
+@inject NavigationManager Navigation
+
+<PageTitle>@TitleText – Bruktbørsen</PageTitle>
+
+<div class="row g-4">
+    @* ---------- Filtre (GET-skjema, alt havner i URL-en) ---------- *@
+    <aside class="col-lg-3">
+        <form id="filter-form" action="annonser" method="get" class="card card-body shadow-sm" data-enhance>
+            <h2 class="h6 mb-3">Filtrer</h2>
+
+            <div class="mb-3">
+                <label class="form-label small fw-semibold" for="f-search">Søkeord</label>
+                <input id="f-search" class="form-control" type="search" name="search" value="@Search"
+                       placeholder="F.eks. sykkel" />
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label small fw-semibold" for="f-category">Kategori</label>
+                <select id="f-category" class="form-select" name="categoryId" onchange="this.form.requestSubmit()">
+                    <option value="">Alle kategorier</option>
+                    @foreach (var category in categories)
+                    {
+                        <option value="@category.Id" selected="@(category.Id == categoryId)">@category.Name</option>
+                    }
+                </select>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label small fw-semibold" for="f-condition">Tilstand</label>
+                <select id="f-condition" class="form-select" name="condition" onchange="this.form.requestSubmit()">
+                    <option value="">Alle tilstander</option>
+                    @foreach (var c in Display.AllConditions)
+                    {
+                        <option value="@c" selected="@(c == condition)">@Display.Label(c)</option>
+                    }
+                </select>
+            </div>
+
+            <fieldset class="mb-3">
+                <legend class="form-label small fw-semibold">Pris (kr)</legend>
+                <div class="d-flex gap-2">
+                    <label class="visually-hidden" for="f-min">Fra pris</label>
+                    <input id="f-min" class="form-control" type="number" name="minPrice" min="0" inputmode="numeric"
+                           value="@minPrice" placeholder="Fra" />
+                    <label class="visually-hidden" for="f-max">Til pris</label>
+                    <input id="f-max" class="form-control" type="number" name="maxPrice" min="0" inputmode="numeric"
+                           value="@maxPrice" placeholder="Til" />
+                </div>
+            </fieldset>
+
+            <button class="btn btn-success w-100" type="submit">Vis treff</button>
+
+            @if (HasFilters)
+            {
+                <a class="btn btn-link w-100 mt-1" href="annonser">Nullstill filtre</a>
+            }
+        </form>
+    </aside>
+
+    @* ---------- Resultater ---------- *@
+    <section class="col-lg-9" aria-live="polite">
+        <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+            <div>
+                <h1 class="h3 mb-1">@HeadingText</h1>
+                @if (result is { Success: true })
+                {
+                    <p class="text-muted mb-0">
+                        @(total == 1 ? "1 annonse" : $"{total} annonser")
+                        @if (pageCount > 1)
+                        {
+                            <text> · viser @((currentPage - 1) * PageSize + 1)–@Math.Min(currentPage * PageSize, total)</text>
+                        }
+                    </p>
+                }
+            </div>
+
+            <div class="d-flex align-items-center gap-2">
+                <label class="small text-muted text-nowrap" for="f-sort">Sorter etter</label>
+                <select id="f-sort" class="form-select form-select-sm w-auto" name="sort" form="filter-form"
+                        onchange="this.form.requestSubmit()">
+                    <option value="@ListingSort.Newest" selected="@(sort == ListingSort.Newest)">Nyeste først</option>
+                    <option value="@ListingSort.PriceAsc" selected="@(sort == ListingSort.PriceAsc)">Lavest pris</option>
+                    <option value="@ListingSort.PriceDesc" selected="@(sort == ListingSort.PriceDesc)">Høyest pris</option>
+                </select>
+            </div>
+        </div>
+
+        @if (result is null)
+        {
+            <div class="d-flex align-items-center gap-2 text-muted py-5">
+                <div class="spinner-border spinner-border-sm" role="status"></div>
+                Henter annonser …
+            </div>
+        }
+        else if (!result.Success)
+        {
+            <div class="alert alert-danger" role="alert">
+                <strong>Kunne ikke vise annonser.</strong> @result.ErrorMessage
+            </div>
+        }
+        else if (total == 0)
+        {
+            <div class="text-center py-5 px-3 border rounded-3 bg-white">
+                <h2 class="h5">Ingen treff</h2>
+                <p class="text-muted">Prøv et annet søkeord, eller fjern noen av filtrene.</p>
+                <a class="btn btn-outline-success" href="annonser">Vis alle annonser</a>
+            </div>
+        }
+        else
+        {
+            <div class="row row-cols-2 row-cols-md-3 g-3">
+                @foreach (var listing in pageItems)
+                {
+                    <div class="col"><ListingCard Listing="listing" /></div>
+                }
+            </div>
+
+            @if (pageCount > 1)
+            {
+                <nav class="mt-4" aria-label="Sider">
+                    <ul class="pagination justify-content-center flex-wrap">
+                        <li class="page-item @(currentPage == 1 ? "disabled" : "")">
+                            <a class="page-link" href="@PageUrl(currentPage - 1)">Forrige</a>
+                        </li>
+                        @for (var p = 1; p <= pageCount; p++)
+                        {
+                            var pageNumber = p;
+                            <li class="page-item @(pageNumber == currentPage ? "active" : "")">
+                                <a class="page-link" href="@PageUrl(pageNumber)"
+                                   aria-current="@(pageNumber == currentPage ? "page" : null)">@pageNumber</a>
+                            </li>
+                        }
+                        <li class="page-item @(currentPage == pageCount ? "disabled" : "")">
+                            <a class="page-link" href="@PageUrl(currentPage + 1)">Neste</a>
+                        </li>
+                    </ul>
+                </nav>
+            }
+        }
+    </section>
+</div>
+
+@code {
+    private const int PageSize = 24;
+    
+    [SupplyParameterFromQuery] private string? Search { get; set; }
+    [SupplyParameterFromQuery(Name = "categoryId")] private string? CategoryIdText { get; set; }
+    [SupplyParameterFromQuery(Name = "condition")] private string? ConditionText { get; set; }
+    [SupplyParameterFromQuery(Name = "minPrice")] private string? MinPriceText { get; set; }
+    [SupplyParameterFromQuery(Name = "maxPrice")] private string? MaxPriceText { get; set; }
+    [SupplyParameterFromQuery(Name = "sort")] private string? SortText { get; set; }
+    [SupplyParameterFromQuery(Name = "side")] private string? PageText { get; set; }
+
+    private int? categoryId;
+    private Condition? condition;
+    private int? minPrice;
+    private int? maxPrice;
+    private string sort = ListingSort.Newest;
+    private int currentPage = 1;
+
+    private List<CategoryDto> categories = [];
+    private ApiResult<List<ListingDto>>? result;
+    private List<ListingDto> pageItems = [];
+    private int total;
+    private int pageCount;
+
+    protected override async Task OnInitializedAsync()
+    {
+        categoryId = ParseInt(CategoryIdText);
+        minPrice = ParseInt(MinPriceText);
+        maxPrice = ParseInt(MaxPriceText);
+        condition = Enum.TryParse<Condition>(ConditionText, out var c) && Enum.IsDefined(c) ? c : null;
+        sort = SortText is ListingSort.PriceAsc or ListingSort.PriceDesc ? SortText : ListingSort.Newest;
+        currentPage = Math.Max(1, ParseInt(PageText) ?? 1);
+
+        var query = new ListingQuery
+        {
+            Search = Search,
+            CategoryId = categoryId,
+            Condition = condition,
+            MinPrice = minPrice,
+            MaxPrice = maxPrice,
+            Sort = sort
+        };
+
+        var categoriesTask = Api.GetCategoriesAsync();
+        var listingsTask = Api.SearchListingsAsync(query);
+        await Task.WhenAll(categoriesTask, listingsTask);
+
+        categories = categoriesTask.Result.Data ?? [];
+        result = listingsTask.Result;
+        
+        if (result.Success)
+        {
+            var all = result.Data!;
+            total = all.Count;
+            pageCount = (int)Math.Ceiling(total / (double)PageSize);
+            currentPage = Math.Min(currentPage, Math.Max(1, pageCount));
+            pageItems = all.Skip((currentPage - 1) * PageSize).Take(PageSize).ToList();
+        }
+    }
+
+    private bool HasFilters =>
+        !string.IsNullOrWhiteSpace(Search) || categoryId.HasValue || condition.HasValue
+        || minPrice.HasValue || maxPrice.HasValue;
+
+    private string? CategoryName => categories.FirstOrDefault(c => c.Id == categoryId)?.Name;
+
+    private string HeadingText =>
+        !string.IsNullOrWhiteSpace(Search) ? $"Treff for «{Search.Trim()}»"
+        : CategoryName ?? "Alle annonser";
+
+    private string TitleText =>
+        !string.IsNullOrWhiteSpace(Search) ? $"«{Search.Trim()}»"
+        : CategoryName ?? "Annonser";
+    
+    private string PageUrl(int page) =>
+        Navigation.GetUriWithQueryParameter("side", page <= 1 ? (int?)null : page);
+
+    private static int? ParseInt(string? text) =>
+        int.TryParse(text, out var value) && value >= 0 ? value : null;
+}
