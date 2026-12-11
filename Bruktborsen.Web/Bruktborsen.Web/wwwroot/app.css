@@ -49,7 +49,7 @@ h1:focus {
     aspect-ratio: 3 / 4;
     object-fit: contain;
     padding: .5rem;
-    background: var(--bs-tertiary-bg);
+    background: var(--bs-secondary-bg);
 }
 
 .listing-card__noimg {
@@ -75,7 +75,7 @@ h1:focus {
     width: 100%;
     max-height: 520px;
     object-fit: contain;
-    background: var(--bs-tertiary-bg);
+    background: var(--bs-secondary-bg);
 }
 
 .detail-image--empty {
@@ -303,4 +303,41 @@ html[data-bs-theme="dark"] .theme-icon-moon {
 /* Søylene i statistikken får konsollens farge */
 .stat-row__fill {
     background: var(--console-color, var(--bs-primary));
+}
+
+/* ---------- Sidebakgrunn og kort ----------
+   Siden får en litt annen tone enn kortene, så kortene skiller seg ut i begge moduser:
+   lys modus  = grå side, hvite kort
+   mørk modus = mørk side, litt lysere kort */
+html[data-bs-theme="light"] { --bb-page-bg: var(--bs-tertiary-bg); }
+html[data-bs-theme="dark"]  { --bb-page-bg: var(--bs-body-bg); }
+
+body {
+    background-color: var(--bb-page-bg, var(--bs-body-bg));
+}
+
+html[data-bs-theme="dark"] .card {
+    --bs-card-bg: var(--bs-tertiary-bg);
+}
+
+/* ---------- Mine sider ---------- */
+.my-listing[class*="console-"] {
+    border-left: 4px solid var(--console-color);
+}
+
+.offers-empty {
+    border: 1px dashed var(--bs-border-color);
+    border-radius: var(--bs-border-radius-lg);
+}
+
+.stat-icon {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 50%;
+    background: var(--bs-primary-bg-subtle);
+    color: var(--bs-primary-text-emphasis);
+    font-size: 1.25rem;
 }

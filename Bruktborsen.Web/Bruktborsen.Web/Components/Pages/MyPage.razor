@@ -8,45 +8,51 @@
 
 <Toaster @ref="_toaster" />
 
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-    <h1 class="h3 mb-0">Mine sider</h1>
-    <a class="btn btn-success" href="annonser/ny">+ Legg ut annonse</a>
-</div>
+<h1 class="h3 mb-3">Mine sider</h1>
 
 @* ---------- Faner ---------- *@
-<ul class="nav nav-tabs mb-4" role="tablist">
+<ul class="nav nav-underline gap-4 mb-4 border-bottom" role="tablist">
     <li class="nav-item" role="presentation">
-        <button type="button" role="tab" class="nav-link @(_activeTab == "annonser" ? "active" : "")"
-                aria-selected="@(_activeTab == "annonser" ? "true" : "false")" @onclick="@(() => _activeTab = "annonser")">
-            Mine annonser
+        <button type="button" role="tab"
+                class="nav-link d-flex align-items-center gap-2 @(_activeTab == "annonser" ? "active" : "")"
+                aria-selected="@(_activeTab == "annonser" ? "true" : "false")"
+                @onclick="@(() => SelectTab("annonser"))">
+            <i class="bi bi-tag" aria-hidden="true"></i>Mine annonser
             @if (PendingReceivedCount > 0)
             {
-                <span class="badge rounded-pill text-bg-warning ms-1" title="Bud som venter på svar">@PendingReceivedCount</span>
+                <span class="badge rounded-pill text-bg-warning" title="Bud som venter på svar">@PendingReceivedCount</span>
             }
         </button>
     </li>
     <li class="nav-item" role="presentation">
-        <button type="button" role="tab" class="nav-link @(_activeTab == "bud" ? "active" : "")"
-                aria-selected="@(_activeTab == "bud" ? "true" : "false")" @onclick="@(() => _activeTab = "bud")">
-            Mine bud
+        <button type="button" role="tab"
+                class="nav-link d-flex align-items-center gap-2 @(_activeTab == "bud" ? "active" : "")"
+                aria-selected="@(_activeTab == "bud" ? "true" : "false")"
+                @onclick="@(() => SelectTab("bud"))">
+            <i class="bi bi-cash-coin" aria-hidden="true"></i>Mine bud
+            @if (MyPendingOfferCount > 0)
+            {
+                <span class="badge rounded-pill text-bg-secondary" title="Dine bud som venter på svar">@MyPendingOfferCount</span>
+            }
         </button>
     </li>
     <li class="nav-item" role="presentation">
-        <button type="button" role="tab" class="nav-link @(_activeTab == "favoritter" ? "active" : "")"
-                aria-selected="@(_activeTab == "favoritter" ? "true" : "false")" @onclick="@(() => _activeTab = "favoritter")">
-            Favoritter
+        <button type="button" role="tab"
+                class="nav-link d-flex align-items-center gap-2 @(_activeTab == "favoritter" ? "active" : "")"
+                aria-selected="@(_activeTab == "favoritter" ? "true" : "false")"
+                @onclick="@(() => SelectTab("favoritter"))">
+            <i class="bi bi-heart" aria-hidden="true"></i>Favoritter
             @if (Data is { Favorites.Count: > 0 })
             {
-                <span class="badge rounded-pill text-bg-light border ms-1">@Data.Favorites.Count</span>
+                <span class="badge rounded-pill text-bg-secondary">@Data.Favorites.Count</span>
             }
         </button>
     </li>
 </ul>
 
-@* ---------- Tilbakemelding etter handlinger ---------- *@
 @if (Data is null)
 {
-    <div class="d-flex align-items-center gap-2 text-muted py-5">
+    <div class="d-flex align-items-center gap-2 text-body-secondary py-5">
         <div class="spinner-border spinner-border-sm" role="status"></div>
         Henter dine data …
     </div>
@@ -61,213 +67,15 @@ else
     @switch (_activeTab)
     {
         case "annonser":
-            @* ---------- MINE ANNONSER ---------- *@
-            @if (Data.Listings.Count == 0)
-            {
-                <div class="text-center py-5 border rounded-3 bg-body">
-                    <h2 class="h5">Du har ingen annonser ennå</h2>
-                    <p class="text-muted">Legg ut noe du ikke trenger lenger, så foreslår vi en pris.</p>
-                    <a class="btn btn-success" href="annonser/ny">Legg ut annonse</a>
-                </div>
-            }
-            else
-            {
-                @foreach (var listing in VisibleListings)
-                {
-                    var offers = OffersFor(listing.Id);
-
-                    <article class="card shadow-sm mb-3">
-                        <div class="card-body">
-                            <div class="d-flex gap-3">
-                                @if (!string.IsNullOrWhiteSpace(listing.ImageUrl))
-                                {
-                                    <img src="@listing.ImageUrl" alt="" class="my-thumb rounded" />
-                                }
-                                else
-                                {
-                                    <div class="my-thumb rounded bg-body-tertiary"></div>
-                                }
-
-                                <div class="flex-grow-1 min-w-0">
-                                    <div class="d-flex flex-wrap justify-content-between gap-2">
-                                        <a href="annonser/@listing.Id" class="fw-semibold text-break">@listing.Title</a>
-                                        <span class="badge @ListingStatusClass(listing.Status)">@Display.Label(listing.Status)</span>
-                                    </div>
-                                    <div class="fw-bold">@Display.Price(listing.Price)</div>
-                                    <div class="small text-muted">@listing.CategoryName · lagt ut @Display.Date(listing.CreatedDate)</div>
-                                </div>
-                            </div>
-
-                            @if (listing.Status == ListingStatus.Active)
-                            {
-                                <div class="d-flex flex-wrap gap-2 mt-3">
-                                    <a class="btn btn-sm btn-outline-secondary" href="annonser/@listing.Id/rediger">Endre</a>
-                                    @if (_confirmRemoveListingId == listing.Id)
-                                    {
-                                        <span class="small align-self-center">Fjerne annonsen? Ventende bud blir avslått.</span>
-                                        <button class="btn btn-sm btn-danger" disabled="@Disabled" @onclick="() => RemoveListingAsync(listing)">Ja, fjern</button>
-                                        <button class="btn btn-sm btn-outline-secondary" @onclick="() => _confirmRemoveListingId = null">Avbryt</button>
-                                    }
-                                    else
-                                    {
-                                        <button class="btn btn-sm btn-outline-danger" disabled="@Disabled" @onclick="() => _confirmRemoveListingId = listing.Id">Fjern</button>
-                                    }
-                                </div>
-                            }
-
-                            @* Bud på annonsen *@
-                            @if (offers.Count > 0)
-                            {
-                                <h2 class="h6 mt-4 mb-2">Bud (@offers.Count)</h2>
-                                <ul class="list-group">
-                                    @foreach (var offer in offers)
-                                    {
-                                        <li class="list-group-item">
-                                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
-                                                <div>
-                                                    <strong>@Display.Price(offer.Amount)</strong>
-                                                    <span class="small text-muted">
-                                                        (@PercentOf(offer.Amount, listing.Price) % av prisen) fra @offer.BuyerName
-                                                    </span>
-                                                    <div class="small text-muted">@Display.TimeAgo(offer.CreatedDate)</div>
-                                                </div>
-
-                                                @if (offer.Status == OfferStatus.Pending && listing.Status == ListingStatus.Active)
-                                                {
-                                                    <div class="d-flex gap-2">
-                                                        <button class="btn btn-sm btn-success" disabled="@Disabled"
-                                                                @onclick="() => _confirmAcceptOfferId = offer.Id">Aksepter</button>
-                                                        <button class="btn btn-sm btn-outline-danger" disabled="@Disabled"
-                                                                @onclick="() => RejectAsync(offer)">Avslå</button>
-                                                    </div>
-                                                }
-                                                else
-                                                {
-                                                    <span class="badge @OfferStatusClass(offer.Status)">@Display.Label(offer.Status)</span>
-                                                }
-                                            </div>
-
-                                            @if (_confirmAcceptOfferId == offer.Id)
-                                            {
-                                                <div class="alert alert-warning mt-2 mb-0 py-2">
-                                                    Selge til @offer.BuyerName for <strong>@Display.Price(offer.Amount)</strong>?
-                                                    Annonsen blir markert som solgt, og andre ventende bud blir avslått.
-                                                    <div class="d-flex gap-2 mt-2">
-                                                        <button class="btn btn-sm btn-success" disabled="@Disabled"
-                                                                @onclick="() => AcceptAsync(offer)">Ja, selg</button>
-                                                        <button class="btn btn-sm btn-outline-secondary"
-                                                                @onclick="() => _confirmAcceptOfferId = null">Avbryt</button>
-                                                    </div>
-                                                </div>
-                                            }
-                                        </li>
-                                    }
-                                </ul>
-                            }
-                            else if (listing.Status == ListingStatus.Active)
-                            {
-                                <p class="small text-muted mt-3 mb-0">Ingen bud ennå.</p>
-                            }
-                        </div>
-                    </article>
-                }
-
-                @if (RemovedCount > 0)
-                {
-                    <button class="btn btn-link px-0" @onclick="() => _showRemoved = !_showRemoved">
-                        @(_showRemoved ? "Skjul fjernede annonser" : $"Vis fjernede annonser ({RemovedCount})")
-                    </button>
-                }
-            }
+            @RenderMyListings()
             break;
 
         case "bud":
-            @* ---------- MINE BUD ---------- *@
-            @if (Data.MyOffers.Count == 0)
-            {
-                <div class="text-center py-5 border rounded-3 bg-body">
-                    <h2 class="h5">Du har ikke gitt noen bud ennå</h2>
-                    <p class="text-muted">Finn noe du liker og gi et bud direkte på annonsen.</p>
-                    <a class="btn btn-success" href="annonser">Se annonser</a>
-                </div>
-            }
-            else
-            {
-                <ul class="list-group shadow-sm">
-                    @foreach (var offer in Data.MyOffers
-                                  .OrderBy(o => o.Status != OfferStatus.Pending)
-                                  .ThenByDescending(o => o.CreatedDate))
-                    {
-                        <li class="list-group-item">
-                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
-                                <div class="min-w-0">
-                                    <a href="annonser/@offer.ListingId" class="fw-semibold text-break">@offer.ListingTitle</a>
-                                    <div class="small text-muted">Bud gitt @Display.TimeAgo(offer.CreatedDate)</div>
-                                </div>
-                                <div class="d-flex align-items-center gap-2">
-                                    <strong>@Display.Price(offer.Amount)</strong>
-                                    <span class="badge @OfferStatusClass(offer.Status)">@Display.Label(offer.Status)</span>
-                                    @if (offer.Status == OfferStatus.Pending)
-                                    {
-                                        <button class="btn btn-sm btn-outline-danger" disabled="@Disabled"
-                                                @onclick="() => WithdrawAsync(offer)">Trekk</button>
-                                    }
-                                </div>
-                            </div>
-                            @if (offer.Status == OfferStatus.Accepted)
-                            {
-                                <div class="small text-success mt-1">Gratulerer! Selgeren har akseptert budet ditt.</div>
-                            }
-                        </li>
-                    }
-                </ul>
-            }
+            @RenderMyOffers()
             break;
 
         case "favoritter":
-            @* ---------- FAVORITTER ---------- *@
-            @if (Data.Favorites.Count == 0)
-            {
-                <div class="text-center py-5 border rounded-3 bg-body">
-                    <h2 class="h5">Ingen favoritter ennå</h2>
-                    <p class="text-muted">Trykk «Lagre som favoritt» på en annonse for å samle den her.</p>
-                    <a class="btn btn-success" href="annonser">Finn noe du liker</a>
-                </div>
-            }
-            else
-            {
-                <div class="row row-cols-2 row-cols-md-3 row-cols-lg-4 g-3">
-                    @foreach (var favorite in Data.Favorites)
-                    {
-                        <div class="col">
-                            <div class="card h-100 listing-card">
-                                <a href="annonser/@favorite.ListingId" class="text-decoration-none text-reset">
-                                    @if (!string.IsNullOrWhiteSpace(favorite.ImageUrl))
-                                    {
-                                        <img src="@favorite.ImageUrl" alt="" class="card-img-top listing-card__img" loading="lazy" />
-                                    }
-                                    else
-                                    {
-                                        <div class="card-img-top listing-card__img listing-card__noimg">Ingen bilde</div>
-                                    }
-                                    <div class="card-body pb-2">
-                                        <div class="fw-bold">@Display.Price(favorite.Price)</div>
-                                        <div class="listing-card__title">@favorite.ListingTitle</div>
-                                        @if (favorite.Status != ListingStatus.Active)
-                                        {
-                                            <span class="badge text-bg-secondary mt-1">@Display.Label(favorite.Status)</span>
-                                        }
-                                    </div>
-                                </a>
-                                <div class="card-footer bg-transparent border-0 pt-0">
-                                    <button class="btn btn-sm btn-outline-danger w-100" disabled="@Disabled"
-                                            @onclick="() => RemoveFavoriteAsync(favorite)">Fjern</button>
-                                </div>
-                            </div>
-                        </div>
-                    }
-                </div>
-            }
+            @RenderFavorites()
             break;
     }
 }
@@ -279,17 +87,17 @@ else
     // så API-et bare kalles én gang og siden ikke blinker.
     [PersistentState] public MyPageData? Data { get; set; }
 
+    private Toaster _toaster = default!;
+
     private string _activeTab = "annonser";
     private string? _lastTabParameter;
     private bool _busy;
-    private bool _showRemoved;
     private int? _confirmAcceptOfferId;
     private int? _confirmRemoveListingId;
-    
-    private Toaster _toaster = default!;
 
-    private void _ShowSuccess(string text) => _toaster.ShowSuccess(text);
-    private void _ShowError(string? text) => _toaster.ShowError(text);
+    // Filter for egne annonser
+    private string _listingFilter = "aktive";
+    private bool _onlyWithPendingOffers;
 
     private bool Disabled => _busy || !RendererInfo.IsInteractive;
 
@@ -310,6 +118,349 @@ else
             _ => "annonser"
         };
     }
+
+    private void SelectTab(string tab)
+    {
+        _activeTab = tab;
+        _confirmAcceptOfferId = null;
+        _confirmRemoveListingId = null;
+    }
+
+    private void ResetFilter()
+    {
+        _listingFilter = "alle";
+        _onlyWithPendingOffers = false;
+    }
+
+    // ---------- Fane: Mine annonser ----------
+
+    private RenderFragment RenderMyListings() => __builder =>
+    {
+        if (Data!.Listings.Count == 0)
+        {
+            <div class="text-center py-5 border rounded-3 bg-body">
+                <i class="bi bi-tag d-block fs-2 text-body-secondary mb-2" aria-hidden="true"></i>
+                <h2 class="h5">Du har ingen annonser ennå</h2>
+                <p class="text-body-secondary">Legg ut noe du ikke trenger lenger, så foreslår vi en pris.</p>
+                <a class="btn btn-success" href="annonser/ny">Legg ut annonse</a>
+            </div>
+            return;
+        }
+
+        @* Nøkkeltall *@
+        <div class="row row-cols-2 row-cols-lg-4 g-3 mb-4">
+            <div class="col">
+                <div class="card h-100 shadow-sm">
+                    <div class="card-body d-flex align-items-center gap-3">
+                        <span class="stat-icon"><i class="bi bi-tag" aria-hidden="true"></i></span>
+                        <div>
+                            <div class="small text-body-secondary">Til salgs</div>
+                            <div class="fs-4 fw-bold">@ActiveCount</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col">
+                <div class="card h-100 shadow-sm">
+                    <div class="card-body d-flex align-items-center gap-3">
+                        <span class="stat-icon"><i class="bi bi-hourglass-split" aria-hidden="true"></i></span>
+                        <div>
+                            <div class="small text-body-secondary">Bud som venter</div>
+                            <div class="fs-4 fw-bold">@PendingReceivedCount</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col">
+                <div class="card h-100 shadow-sm">
+                    <div class="card-body d-flex align-items-center gap-3">
+                        <span class="stat-icon"><i class="bi bi-bag-check" aria-hidden="true"></i></span>
+                        <div>
+                            <div class="small text-body-secondary">Solgt</div>
+                            <div class="fs-4 fw-bold">@SoldCount</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col">
+                <div class="card h-100 shadow-sm">
+                    <div class="card-body d-flex align-items-center gap-3">
+                        <span class="stat-icon"><i class="bi bi-cash-stack" aria-hidden="true"></i></span>
+                        <div>
+                            <div class="small text-body-secondary">Solgt for totalt</div>
+                            <div class="fs-4 fw-bold">@Display.Price(SoldTotal)</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        @* Filter *@
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+            <div class="d-flex flex-wrap gap-2" role="group" aria-label="Filtrer på status">
+                @foreach (var filter in ListingFilters)
+                {
+                    var selected = _listingFilter == filter.Key;
+                    <button type="button"
+                            class="btn btn-sm rounded-pill @(selected ? "btn-primary" : "btn-outline-primary")"
+                            aria-pressed="@(selected ? "true" : "false")"
+                            disabled="@(!RendererInfo.IsInteractive)"
+                            @onclick="() => _listingFilter = filter.Key">
+                        @filter.Label
+                        <span class="badge rounded-pill ms-1 @(selected ? "text-bg-light" : "bg-primary-subtle text-primary-emphasis")">@filter.Count</span>
+                    </button>
+                }
+            </div>
+
+            <div class="form-check form-switch mb-0">
+                <input class="form-check-input" type="checkbox" role="switch" id="only-pending"
+                       @bind="_onlyWithPendingOffers" disabled="@(!RendererInfo.IsInteractive)" />
+                <label class="form-check-label small" for="only-pending">Bare med ventende bud</label>
+            </div>
+        </div>
+
+        var visible = VisibleListings.ToList();
+
+        if (visible.Count == 0)
+        {
+            <div class="offers-empty text-center text-body-secondary py-5 mb-3">
+                <i class="bi bi-funnel d-block fs-3 mb-2" aria-hidden="true"></i>
+                Ingen annonser passer filteret.
+                <div class="mt-2">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="ResetFilter">
+                        Vis alle annonser
+                    </button>
+                </div>
+            </div>
+            return;
+        }
+
+        foreach (var listing in visible)
+        {
+            var offers = OffersFor(listing.Id);
+
+            <article class="card shadow-sm mb-3 my-listing @ConsoleStyle.CssClass(listing.CategoryName)">
+                <div class="card-body">
+                    <div class="row g-4">
+                        @* Venstre: annonsen *@
+                        <div class="col-lg-5">
+                            <div class="d-flex gap-3">
+                                @if (!string.IsNullOrWhiteSpace(listing.ImageUrl))
+                                {
+                                    <img src="@listing.ImageUrl" alt="" class="my-thumb rounded" />
+                                }
+                                else
+                                {
+                                    <div class="my-thumb rounded"></div>
+                                }
+
+                                <div class="flex-grow-1 min-w-0">
+                                    <div class="d-flex flex-wrap gap-1 mb-1">
+                                        <span class="badge badge-console">@listing.CategoryName</span>
+                                        <span class="badge @ListingStatusClass(listing.Status)">@Display.Label(listing.Status)</span>
+                                    </div>
+                                    <a href="annonser/@listing.Id" class="fw-semibold text-break d-block">@listing.Title</a>
+                                    <div class="fs-5 fw-bold">@Display.Price(listing.Price)</div>
+                                    <div class="small text-body-secondary">
+                                        <i class="bi bi-calendar3 me-1" aria-hidden="true"></i>Lagt ut @Display.Date(listing.CreatedDate)
+                                    </div>
+                                </div>
+                            </div>
+
+                            @if (listing.Status == ListingStatus.Active)
+                            {
+                                <div class="d-flex flex-wrap gap-2 mt-3">
+                                    <a class="btn btn-sm btn-outline-secondary" href="annonser/@listing.Id/rediger">
+                                        <i class="bi bi-pencil me-1" aria-hidden="true"></i>Endre
+                                    </a>
+                                    @if (_confirmRemoveListingId == listing.Id)
+                                    {
+                                        <span class="small align-self-center">Fjerne annonsen? Ventende bud blir avslått.</span>
+                                        <button type="button" class="btn btn-sm btn-danger" disabled="@Disabled"
+                                                @onclick="() => RemoveListingAsync(listing)">Ja, fjern</button>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary"
+                                                @onclick="() => _confirmRemoveListingId = null">Avbryt</button>
+                                    }
+                                    else
+                                    {
+                                        <button type="button" class="btn btn-sm btn-outline-danger" disabled="@Disabled"
+                                                @onclick="() => _confirmRemoveListingId = listing.Id">
+                                            <i class="bi bi-trash me-1" aria-hidden="true"></i>Fjern
+                                        </button>
+                                    }
+                                </div>
+                            }
+                        </div>
+
+                        @* Høyre: bud *@
+                        <div class="col-lg-7">
+                            @if (offers.Count > 0)
+                            {
+                                <h2 class="h6 mb-2">Bud (@offers.Count)</h2>
+                                <ul class="list-group">
+                                    @foreach (var offer in offers)
+                                    {
+                                        <li class="list-group-item">
+                                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                                <div>
+                                                    <strong>@Display.Price(offer.Amount)</strong>
+                                                    <span class="small text-body-secondary">
+                                                        (@PercentOf(offer.Amount, listing.Price) % av prisen) fra @offer.BuyerName
+                                                    </span>
+                                                    <div class="small text-body-secondary">@Display.TimeAgo(offer.CreatedDate)</div>
+                                                </div>
+
+                                                @if (offer.Status == OfferStatus.Pending && listing.Status == ListingStatus.Active)
+                                                {
+                                                    <div class="d-flex gap-2">
+                                                        <button type="button" class="btn btn-sm btn-success" disabled="@Disabled"
+                                                                @onclick="() => _confirmAcceptOfferId = offer.Id">
+                                                            <i class="bi bi-check-lg me-1" aria-hidden="true"></i>Aksepter
+                                                        </button>
+                                                        <button type="button" class="btn btn-sm btn-outline-danger" disabled="@Disabled"
+                                                                @onclick="() => RejectAsync(offer)">
+                                                            <i class="bi bi-x-lg me-1" aria-hidden="true"></i>Avslå
+                                                        </button>
+                                                    </div>
+                                                }
+                                                else
+                                                {
+                                                    <span class="badge @OfferStatusClass(offer.Status)">@Display.Label(offer.Status)</span>
+                                                }
+                                            </div>
+
+                                            @if (_confirmAcceptOfferId == offer.Id)
+                                            {
+                                                <div class="alert alert-warning mt-2 mb-0 py-2">
+                                                    Selge til @offer.BuyerName for <strong>@Display.Price(offer.Amount)</strong>?
+                                                    Annonsen blir markert som solgt, og andre ventende bud blir avslått.
+                                                    <div class="d-flex gap-2 mt-2">
+                                                        <button type="button" class="btn btn-sm btn-success" disabled="@Disabled"
+                                                                @onclick="() => AcceptAsync(offer)">Ja, selg</button>
+                                                        <button type="button" class="btn btn-sm btn-outline-secondary"
+                                                                @onclick="() => _confirmAcceptOfferId = null">Avbryt</button>
+                                                    </div>
+                                                </div>
+                                            }
+                                        </li>
+                                    }
+                                </ul>
+                            }
+                            else if (listing.Status == ListingStatus.Active)
+                            {
+                                <div class="offers-empty h-100 d-flex align-items-center justify-content-center text-body-secondary small p-3">
+                                    <i class="bi bi-hourglass-split me-2" aria-hidden="true"></i>Ingen bud ennå. Nye bud dukker opp her.
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </article>
+        }
+    };
+
+    // ---------- Fane: Mine bud ----------
+
+    private RenderFragment RenderMyOffers() => __builder =>
+    {
+        if (Data!.MyOffers.Count == 0)
+        {
+            <div class="text-center py-5 border rounded-3 bg-body">
+                <i class="bi bi-cash-coin d-block fs-2 text-body-secondary mb-2" aria-hidden="true"></i>
+                <h2 class="h5">Du har ikke gitt noen bud ennå</h2>
+                <p class="text-body-secondary">Finn noe du liker og gi et bud direkte på annonsen.</p>
+                <a class="btn btn-success" href="annonser">Se annonser</a>
+            </div>
+            return;
+        }
+
+        <ul class="list-group shadow-sm">
+            @foreach (var offer in Data.MyOffers
+                          .OrderBy(o => o.Status != OfferStatus.Pending)
+                          .ThenByDescending(o => o.CreatedDate))
+            {
+                <li class="list-group-item py-3">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <div class="min-w-0">
+                            <a href="annonser/@offer.ListingId" class="fw-semibold text-break">@offer.ListingTitle</a>
+                            <div class="small text-body-secondary">
+                                <i class="bi bi-clock me-1" aria-hidden="true"></i>Bud gitt @Display.TimeAgo(offer.CreatedDate)
+                            </div>
+                        </div>
+                        <div class="d-flex align-items-center gap-2">
+                            <strong>@Display.Price(offer.Amount)</strong>
+                            <span class="badge @OfferStatusClass(offer.Status)">@Display.Label(offer.Status)</span>
+                            @if (offer.Status == OfferStatus.Pending)
+                            {
+                                <button type="button" class="btn btn-sm btn-outline-danger" disabled="@Disabled"
+                                        @onclick="() => WithdrawAsync(offer)">
+                                    <i class="bi bi-x-lg me-1" aria-hidden="true"></i>Trekk
+                                </button>
+                            }
+                        </div>
+                    </div>
+                    @if (offer.Status == OfferStatus.Accepted)
+                    {
+                        <div class="small text-success mt-1">
+                            <i class="bi bi-check-circle me-1" aria-hidden="true"></i>Gratulerer! Selgeren har akseptert budet ditt.
+                        </div>
+                    }
+                </li>
+            }
+        </ul>
+    };
+
+    // ---------- Fane: Favoritter ----------
+
+    private RenderFragment RenderFavorites() => __builder =>
+    {
+        if (Data!.Favorites.Count == 0)
+        {
+            <div class="text-center py-5 border rounded-3 bg-body">
+                <i class="bi bi-heart d-block fs-2 text-body-secondary mb-2" aria-hidden="true"></i>
+                <h2 class="h5">Ingen favoritter ennå</h2>
+                <p class="text-body-secondary">Trykk «Lagre som favoritt» på en annonse for å samle den her.</p>
+                <a class="btn btn-success" href="annonser">Finn noe du liker</a>
+            </div>
+            return;
+        }
+
+        <div class="row row-cols-2 row-cols-md-3 row-cols-lg-4 g-3">
+            @foreach (var favorite in Data.Favorites)
+            {
+                <div class="col">
+                    <div class="card h-100 listing-card">
+                        <a href="annonser/@favorite.ListingId" class="text-decoration-none text-reset">
+                            @if (!string.IsNullOrWhiteSpace(favorite.ImageUrl))
+                            {
+                                <img src="@favorite.ImageUrl" alt="" class="card-img-top listing-card__img" loading="lazy" />
+                            }
+                            else
+                            {
+                                <div class="card-img-top listing-card__img listing-card__noimg">
+                                    <i class="bi bi-image fs-2" aria-hidden="true"></i>
+                                </div>
+                            }
+                            <div class="card-body pb-2">
+                                <div class="fw-bold fs-5">@Display.Price(favorite.Price)</div>
+                                <div class="listing-card__title">@favorite.ListingTitle</div>
+                                @if (favorite.Status != ListingStatus.Active)
+                                {
+                                    <span class="badge text-bg-secondary mt-1">@Display.Label(favorite.Status)</span>
+                                }
+                            </div>
+                        </a>
+                        <div class="card-footer bg-transparent border-0 pt-0">
+                            <button type="button" class="btn btn-sm btn-outline-danger w-100" disabled="@Disabled"
+                                    @onclick="() => RemoveFavoriteAsync(favorite)">
+                                <i class="bi bi-heartbreak me-1" aria-hidden="true"></i>Fjern
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    };
 
     // ---------- Henting ----------
 
@@ -357,10 +508,10 @@ else
 
         if (result.Success)
         {
-            _ShowSuccess($"Solgt! Du aksepterte budet på {Display.Price(offer.Amount)} fra {offer.BuyerName}. Andre ventende bud er avslått.");
+            ShowSuccess($"Solgt! Du aksepterte budet på {Display.Price(offer.Amount)} fra {offer.BuyerName}. Andre ventende bud er avslått.");
             await ReloadAsync();
         }
-        else _ShowError(result.ErrorMessage);
+        else ShowError(result.ErrorMessage);
 
         _busy = false;
     }
@@ -373,9 +524,9 @@ else
         if (result.Success)
         {
             offer.Status = OfferStatus.Rejected;
-            _ShowSuccess($"Budet fra {offer.BuyerName} er avslått.");
+            ShowSuccess($"Budet fra {offer.BuyerName} er avslått.");
         }
-        else _ShowError(result.ErrorMessage);
+        else ShowError(result.ErrorMessage);
 
         _busy = false;
     }
@@ -388,10 +539,10 @@ else
 
         if (result.Success)
         {
-            _ShowSuccess($"«{listing.Title}» er fjernet.");
+            ShowSuccess($"«{listing.Title}» er fjernet.");
             await ReloadAsync();
         }
-        else _ShowError(result.ErrorMessage);
+        else ShowError(result.ErrorMessage);
 
         _busy = false;
     }
@@ -404,9 +555,9 @@ else
         if (result.Success)
         {
             offer.Status = OfferStatus.Withdrawn;
-            _ShowSuccess($"Budet ditt på «{offer.ListingTitle}» er trukket.");
+            ShowSuccess($"Budet ditt på «{offer.ListingTitle}» er trukket.");
         }
-        else _ShowError(result.ErrorMessage);
+        else ShowError(result.ErrorMessage);
 
         _busy = false;
     }
@@ -419,25 +570,57 @@ else
         if (result.Success)
         {
             Data!.Favorites.Remove(favorite);
-            _ShowSuccess($"«{favorite.ListingTitle}» er fjernet fra favorittene.");
+            ShowSuccess($"«{favorite.ListingTitle}» er fjernet fra favorittene.");
         }
-        else _ShowError(result.ErrorMessage);
+        else ShowError(result.ErrorMessage);
 
         _busy = false;
     }
-    
-    // ---------- Hjelpere ----------
+
+    private void ShowSuccess(string text) => _toaster.ShowSuccess(text);
+    private void ShowError(string? text) => _toaster.ShowError(text);
+
+    // ---------- Filter og tall ----------
+
+    private IEnumerable<(string Key, string Label, int Count)> ListingFilters =>
+    [
+        ("aktive", "Til salgs", ActiveCount),
+        ("solgt", "Solgt", SoldCount),
+        ("fjernet", "Fjernet", RemovedCount),
+        ("alle", "Alle", Data?.Listings.Count ?? 0)
+    ];
 
     private IEnumerable<ListingDto> VisibleListings =>
         Data!.Listings
-            .Where(l => _showRemoved || l.Status != ListingStatus.Removed)
-            .OrderBy(l => l.Status)                  // Aktive, så solgte, så fjernede
+            .Where(l => _listingFilter switch
+            {
+                "aktive" => l.Status == ListingStatus.Active,
+                "solgt" => l.Status == ListingStatus.Sold,
+                "fjernet" => l.Status == ListingStatus.Removed,
+                _ => true
+            })
+            .Where(l => !_onlyWithPendingOffers || OffersFor(l.Id).Any(o => o.Status == OfferStatus.Pending))
+            .OrderBy(l => l.Status)
             .ThenByDescending(l => l.CreatedDate);
+
+    private int ActiveCount => Data?.Listings.Count(l => l.Status == ListingStatus.Active) ?? 0;
+
+    private int SoldCount => Data?.Listings.Count(l => l.Status == ListingStatus.Sold) ?? 0;
 
     private int RemovedCount => Data?.Listings.Count(l => l.Status == ListingStatus.Removed) ?? 0;
 
     private int PendingReceivedCount =>
         Data?.OffersByListing.Values.SelectMany(o => o).Count(o => o.Status == OfferStatus.Pending) ?? 0;
+
+    private int MyPendingOfferCount => Data?.MyOffers.Count(o => o.Status == OfferStatus.Pending) ?? 0;
+
+    // Summen av aksepterte bud = det selgeren har fått for solgte annonser
+    private int SoldTotal => Data?.OffersByListing.Values
+        .SelectMany(o => o)
+        .Where(o => o.Status == OfferStatus.Accepted)
+        .Sum(o => o.Amount) ?? 0;
+
+    // ---------- Hjelpere ----------
 
     // Ventende bud først, deretter høyeste beløp
     private List<OfferDto> OffersFor(int listingId) =>
